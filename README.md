@@ -209,6 +209,11 @@ süreleri (toplam ve çalışma süresine oranı), kilitlenme sayısı ve sıkl�
 
 ## Varsayımlar ve yorumlar
 
+- **Örnek yapılandırmada C3'ün süresi:** Belgedeki örnekte `B>C3>A` bağlantısı tanımlı
+  olduğu hâlde `C3:...` süre satırı yoktur. Ayrıştırıcı her iş parçacığı için süre
+  istediğinden (eksik süre sessizce varsayılan bir değerle doldurulmaz, hata verilir)
+  `config/default.conf` dosyasına `C3:2` eklenmiştir. 2 ms, belgedeki diğer iş
+  parçacıklarının 2–3 ms aralıklarına göre seçilmiş bir varsayımdır.
 - **Tüketici süresi:** Belgede `C1:2` için "her 2 ms'de bir tüketir" denmektedir. Tüketici,
   öğeyi aldıktan sonra bu süre kadar uyur (hesaplamanın simülasyonu). Tampon boşsa bekleme
   bu süreye eklenir.
