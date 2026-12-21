@@ -2,6 +2,14 @@
 
 Sakarya Üniversitesi Bilgisayar Mühendisliği, 2026–2027 Güz İşletim Sistemleri dönem projesi.
 
+## Grup Üyeleri
+
+| Ad Soyad | Öğrenci Numarası |
+|---|---|
+| Pelinsu Kahraman | B241210104 |
+| Ahmet Faruk İkiz | B241210040 |
+| Nursima Oner | B241210052 |
+
 Program, yapılandırma dosyasında tanımlanan üretici (P) ve tüketici (C) iş parçacıklarını
 POSIX Threads ile çalıştırır. İş parçacıkları sınırlı tamponlar (A, B, ...) üzerinden veri
 alışverişi yapar. Mutex ve sayan semaforlarla senkronize edilen sistem, çalışırken bir
@@ -221,7 +229,7 @@ süreleri (toplam ve çalışma süresine oranı), kilitlenme sayısı ve sıkl�
 ## Dizin yapısı
 
 ```
-ogrenci_no/
+isletim_sistemleri/
 ├── Makefile
 ├── README.md
 ├── config/          yapılandırma dosyaları
