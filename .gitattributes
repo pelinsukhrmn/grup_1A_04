@@ -1,0 +1,5 @@
+# Kaynak ve betik dosyaları her platformda LF satır sonuyla tutulur
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.gz binary
