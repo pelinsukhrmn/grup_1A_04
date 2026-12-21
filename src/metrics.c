@@ -10,6 +10,17 @@
 #include <stdio.h>
 #include <string.h>
 
+/* "%93.2'si" gibi yüzdelerde iyelik eki. Sayı "yüzde doksan üç nokta iki" diye
+ * okunduğundan ek, ondalıktaki son rakamın okunuşuna göre seçiliyor. */
+static const char *pct_suffix(double pct)
+{
+    static const char *ek[10] = {"ı", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"};
+    char buf[32];
+    snprintf(buf, sizeof buf, "%.1f", pct);
+    char last = buf[strlen(buf) - 1];
+    return (last >= '0' && last <= '9') ? ek[last - '0'] : "i";
+}
+
 /* tüm thread'lerin toplamı */
 typedef struct {
     uint64_t produced, consumed, forwarded, sink_consumed, aborted, lost;
@@ -173,8 +184,9 @@ void metrics_report(app_t *app, FILE *out)
         fprintf(out, "İlk kilitlenme anı       : %.3f s\n", d.first_deadlock_s);
         fprintf(out, "Ortalama tespit gecikmesi: %.1f ms (en fazla %.1f ms)\n",
                 d.detect_latency_ns / 1e6 / (double)d.deadlocks, d.max_detect_latency_ns / 1e6);
-        fprintf(out, "Kilitli geçen süre       : %.3f s (çalışmanın %.1f%%'i)\n", d.deadlocked_s,
-                100.0 * d.deadlocked_s / T);
+        double pct = 100.0 * d.deadlocked_s / T;
+        fprintf(out, "Kilitli geçen süre       : %.3f s (çalışma süresinin %%%.1f'%s)\n", d.deadlocked_s,
+                pct, pct_suffix(pct));
     }
     fprintf(out, "Kurtarma (kurban seçimi) : %llu, geri alınan işlem: %llu\n",
             (unsigned long long)d.recoveries, (unsigned long long)a.aborted);

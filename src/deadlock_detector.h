@@ -51,6 +51,15 @@ void dd_lock_released(int tid, int buf);
 int  dd_lock_holder(int buf);          /* kilidi tutan iş parçacığı, yoksa -1 */
 int  dd_take_abort(int tid);           /* istek varsa 1 döner, temizler */
 
+/* Semafor jetonu muhasebesi. sem: DD_SEM_ITEM (dolu_yer) ya da DD_SEM_SLOT (bos_yer).
+ * Dedektör bunlarla "semaforu geçmiş ama defteri henüz güncellememiş" thread'leri
+ * fark ediyor; yoksa böyle bir thread anlık görüntüde bekliyor görünebilir. */
+#define DD_SEM_ITEM 0
+#define DD_SEM_SLOT 1
+void dd_sem_posting(int buf, int sem);                  /* sem_post'tan hemen önce */
+void dd_sem_taken(int buf, int sem);                    /* beklemeden (trywait) alındı */
+void dd_wait_done(int tid, int buf, int sem, int got);  /* bekleme bitti, got: jeton alındı */
+
 int  dd_start(void);
 void dd_stop(void);
 void dd_get_stats(dd_stats_t *out);

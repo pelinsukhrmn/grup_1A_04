@@ -88,7 +88,9 @@ void sync_unlock(worker_t *w, buffer_t *b)
 static int sem_wait_tracked(worker_t *w, buffer_t *b, sem_t *sem, const char *sem_name,
                             thread_state_t st, uint64_t *waits, int64_t *wait_ns)
 {
+    int which = (st == TS_WAIT_SLOT) ? DD_SEM_SLOT : DD_SEM_ITEM;
     if (sem_trywait(sem) == 0) {
+        dd_sem_taken(b->idx, which);
         log_msg(LOG_SYNC, CAT_SEM, w->id, "%s, sem_wait(%s.%s) -> hemen geçti",
                 w->id, b->name, sem_name);
         return SYNC_OK;
@@ -122,7 +124,8 @@ static int sem_wait_tracked(worker_t *w, buffer_t *b, sem_t *sem, const char *se
     int64_t waited = now_ns() - t0;
     *wait_ns += waited;
     note_block(w, waited);
-    dd_set_state(w->idx, TS_RUNNING, -1);
+    /* jetonu aldığımızı ve beklemenin bittiğini deftere tek adımda yaz */
+    dd_wait_done(w->idx, b->idx, which, result == SYNC_OK);
     if (result == SYNC_OK)
         log_msg(LOG_SYNC, CAT_SEM, w->id, "%s, sem_wait(%s.%s) -> %.3f ms bekledikten sonra geçti",
                 w->id, b->name, sem_name, waited / 1e6);
@@ -146,12 +149,14 @@ int sync_wait_item(worker_t *w, buffer_t *b)
 void sync_post_slot(worker_t *w, buffer_t *b)
 {
     log_msg(LOG_SYNC, CAT_SEM, w->id, "%s, sem_post(%s.bos_yer)", w->id, b->name);
+    dd_sem_posting(b->idx, DD_SEM_SLOT);
     sem_post(&b->empty_slots);
 }
 
 void sync_post_item(worker_t *w, buffer_t *b)
 {
     log_msg(LOG_SYNC, CAT_SEM, w->id, "%s, sem_post(%s.dolu_yer)", w->id, b->name);
+    dd_sem_posting(b->idx, DD_SEM_ITEM);
     sem_post(&b->full_slots);
 }
 

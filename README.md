@@ -34,7 +34,7 @@ make clean
 `make run CONFIG=config/experiment1.conf` istenen config ile çalıştırır. `make experiments`
 beş deneyi sırayla çalıştırıp sonuçları `results/` altına yazar (yaklaşık 5 dk sürüyor),
 `make extra` bunlara ek karşılaştırmaları da ekler. `make test` ayrıştırıcı testlerini ve
-kısa çalışma zamanı testlerini çalıştırır (toplam yaklaşık 35 s).
+kısa çalışma zamanı testlerini çalıştırır (toplam yaklaşık 45 s).
 
 ```
 ./producer_consumer <yapilandirma.conf> [-q|-v] [-l log] [-L seviye] [-o dizin] [-n ad] [--check]
@@ -128,21 +128,33 @@ Kopya üzerinde bir bekleme grafiği kuruluyor. Kilit bekleyen thread kilidin sa
 öğe bekleyen thread tamponu besleyen herkese, boş yer bekleyen thread de tampondan
 tüketen herkese bağlanıyor; son ikisinde karşı taraftan birinin ilerlemesi yetiyor.
 İlerleyebilen thread'ler değişiklik kalmayana kadar işaretleniyor, geriye kalanlar "takılı"
-sayılıyor ve bunlar arasında DFS ile döngü aranıyor. Döngü varsa kilitlenme var demektir.
-Bulunan döngünün üyeleri atlanarak arama tekrarlanıyor, böylece aynı anda oluşan ve ortak
-üyesi olmayan döngülerin (ör. C1↔C2 ve C3↔C4) her biri ayrı kilitlenme olarak raporlanıyor
-ve kurtarma açıksa her birinde ayrı kurban seçiliyor. Kilitli geçen süre hesaplanırken
-çakışan döngülerin süresi iki kez sayılmıyor.
-Döngü yoksa (mesela tamponu besleyen kimse kalmamışsa) durum "döngüsüz kalıcı bloke" diye
-ayrıca uyarılıyor.
+sayılıyor. Takılı thread'ler arasında birbirini karşılıklı bekleyen her grup (grafiğin
+güçlü bağlı bileşeni) bir kilitlenme. Kilit kenarlarında her thread tek kilit beklediği
+için böyle bir grup tek bir döngü oluyor. Tampon kenarlarında ise aynı grupta birden çok
+döngü olabiliyor, bunlar aynı kilitlenme sayılıyor. Birbirinden bağımsız gruplar
+(ör. C1↔C2 ve C3↔C4) ayrı kilitlenme olarak raporlanıyor ve kurtarma açıksa her birinde ayrı
+kurban seçiliyor. Kilitli geçen süre hesaplanırken çakışan kilitlenmelerin süresi iki kez
+sayılmıyor. Takılı thread var ama böyle bir grup yoksa (mesela tamponu besleyen kimse
+kalmamışsa) durum "döngüsüz kalıcı bloke" diye ayrıca uyarılıyor.
 
-Yanlış alarm olmasın diye aynı döngünün, üyelerin epoch sayaçları değişmeden iki ardışık
-taramada görülmesini bekliyoruz. Doğrulanan kilitlenmede döngü (`C1 -> C2 -> C1`), her
-üyenin tuttuğu ve beklediği kilit, o döngü yüzünden dolaylı olarak bloke olanlar ve grafiğin kenarları
-loglanıyor. `recovery:on` ise döngüde kilit tutup kilit bekleyenlerden en son beklemeye
-başlayan kurban seçiliyor. Kurban kilidi bırakıyor, ayırdığı öğe ve yeri iade ediyor,
-rastgele bir süre bekleyip tekrar deniyor. Bunlardan ayrı olarak her taramada aynı
-kaynağı bekleyen 2+ thread ve 1 s'den uzun bloke kalanlar da raporlanıyor.
+Semafor değerleri defterin kopyasından hemen sonra okunuyor ve bir thread semaforu geçtikten
+kısa süre sonra deftere yazıyor. Bu arada o thread kopyada hâlâ bekliyor görünür. Bunu
+yakalamak için her semaforun kaç kez post edildiği ve kaç kez alındığı sayılıyor; bekleyerek
+alınan jeton defterle aynı kilit altında yazılıyor. Sayaçlar semafor değeriyle tutmuyorsa
+"jetonu almış ama henüz yazmamış" biri var demektir ve o tampondaki bekleyenler ilerleyebilir
+sayılıyor. Kilitlerde böyle bir sorun yok, çünkü kilit bırakılmadan önce defterden siliniyor.
+Ayrıca aynı grubun, üyelerin epoch sayaçları değişmeden iki ardışık taramada görülmesi
+bekleniyor. Doğrulanan kilitlenmede döngü (`C1 -> C2 -> C1`), her üyenin tuttuğu ve
+beklediği kaynak, o kilitlenme yüzünden dolaylı olarak bloke olanlar ve grafiğin kenarları
+loglanıyor.
+
+`recovery:on` ise grupta kilit tutup kilit bekleyenlerden en son beklemeye başlayan kurban
+seçiliyor. Kurban kilidi bırakıyor, ayırdığı öğe ve yeri iade ediyor, rastgele bir süre
+bekleyip tekrar deniyor. Bütün üyeleri tamponda yer ya da öğe bekleyen bir kilitlenmede
+(ör. `tests/configs/rt_buffer_component.conf`) kimse kilit tutmuyor ve öğelerin hepsi
+tamponlarda. Bu durumda geri alma yer açmıyor, kilitlenme raporlanıyor ama çözülmüyor.
+Bunlardan ayrı olarak her taramada aynı kaynağı bekleyen 2+ thread ve 1 s'den uzun bloke
+kalanlar da raporlanıyor.
 
 ## Deneyler
 
@@ -176,14 +188,16 @@ bloke kalma süreleri, kilitlenme sayısı, sıklığı ve tespit gecikmesi.
 `make test` iki betik çalıştırıyor. `tests/run_parser_tests.sh` 13 hatalı config'in
 reddedildiğini, geçerlilerin kabul edildiğini ve döngüsüz kalıcı blokenin kilitlenme
 sayılmadığını kontrol ediyor (25 test). `tests/run_runtime_tests.sh` ise `tests/configs/rt_*.conf`
-dosyalarıyla programı 2-4 saniyelik koşularda çalıştırıyor (13 test). Kilitlenme tarafında
+dosyalarıyla programı 2-4 saniyelik koşularda çalıştırıyor (15 test). Kilitlenme tarafında
 nested modda C1-C2 döngüsünün bulunmasına, kurtarma kapalıyken bloke thread'lerin süre sonunda
 join edilmesine ve dedektörün süren kilitlenmeyi kapatıp thread'lerden önce durmasına bakılıyor.
 Kurtarma açıkken geri alınan işlemlerden sonra sayaçların tutması, çözülen döngünün yeniden
 oluşunca tekrar bulunması ve aynı anda oluşan iki bağımsız döngünün ayrı ayrı sayılıp her
-birinde kurban seçilmesi de deneniyor. Diğer testler ordered modda kilitlenme olmamasını,
-yoğun yükte ve üç tamponlu bir işlem hattında kapasitenin hiçbir koşuda aşılmamasını ve
-ayrıştırıcının satır uzunluğu sınırını kontrol ediyor. Kilitlenme config'lerinde aktarıcılar
+birinde kurban seçilmesi de deneniyor. Karşılıklı bekleyen dört aktarıcının tek bir tampon
+kilitlenmesi sayılması ve kilitlenmenin imkânsız olduğu yoğun bir koşuda dedektör 10 ms'de bir
+taradığı halde yanlış alarm çıkmaması da test ediliyor. Diğer testler ordered modda kilitlenme
+olmamasını, yoğun yükte ve üç tamponlu bir işlem hattında kapasitenin hiçbir koşuda
+aşılmamasını ve ayrıştırıcının satır uzunluğu sınırını kontrol ediyor. Kilitlenme config'lerinde aktarıcılar
 ilk kilidi 200 ms tutarak uyuduğu için döngü zamanlamaya bağlı olmadan her koşuda oluşuyor. Testlerin çıktıları geçici bir dizine
 yazılıyor, `results/` değişmiyor.
 
@@ -192,8 +206,8 @@ tutarlılık kontrolü yapılıyor: thread'lerin saydığı ekleme/çıkarma say
 sayaçları ve semafor değerleri birbirini tutmalı. Race condition olsaydı bu eşitlikler bozulurdu.
 
 Programı ThreadSanitizer ile derleyip beş deneyi, Deney 3b ve 3c'yi ve örnek config'i 5'er
-saniye, yedi `rt_*.conf` test config'ini de kendi süreleriyle çalıştırdık. 15 koşunun hiçbirinde
-veri yarışı uyarısı çıkmadı (`results/tsan_check.txt`). Aynı 15 koşuyu AddressSanitizer,
+saniye, dokuz `rt_*.conf` test config'ini de kendi süreleriyle çalıştırdık. 17 koşunun hiçbirinde
+veri yarışı uyarısı çıkmadı (`results/tsan_check.txt`). Aynı 17 koşuyu AddressSanitizer,
 LeakSanitizer ve UndefinedBehaviorSanitizer ile derlenmiş sürümle de tekrarladık; bu ikiliyle
 ayrıştırıcı testlerini de çalıştırdık, böylece hatalı config'lerin hata yolları da denendi.
 Bellek hatası, sızıntı ya da tanımsız davranış bildirilmedi (`results/asan_ubsan_check.txt`):

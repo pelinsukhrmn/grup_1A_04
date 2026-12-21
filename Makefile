@@ -4,7 +4,7 @@
 #   make run          : config/default.conf ile çalıştırır (CONFIG=... ile değiştirilebilir)
 #   make experiments  : beş deneyi sırayla çalıştırır (~5 dakika), sonuçlar results/ altında
 #   make extra        : beş deney + ek karşılaştırmalar (3b kurtarmasız, 3c ordered, 2 logsuz)
-#   make test         : ayrıştırıcı testleri + kısa çalışma zamanı testleri (~35 s)
+#   make test         : ayrıştırıcı testleri + kısa çalışma zamanı testleri (~45 s)
 #   make clean        : derleme çıktılarını siler
 #
 # -pthread: hem derleme hem bağlama aşamasında POSIX Threads desteğini açar

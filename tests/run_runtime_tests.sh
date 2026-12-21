@@ -140,16 +140,38 @@ else
     bad "çok tamponlu hat testi (çıkış $rc)"
 fi
 
+# Tampon kaynaklı kilitlenme: dört aktarıcı karşılıklı olarak birbirini bekliyor.
+# İçinde iki ayrı döngü olsa da bu tek bir kilitlenmedir; dördü de raporda olmalı
+run comp "$DIR/rt_buffer_component.conf"
+members=$(sed -n '/TESPİT EDİLDİ #1/,/Bekleme grafiği/p' "$TMP/comp.out" | grep -cE "  C[1-4]: kilit tutmuyor")
+if [ "$(num comp 'Tespit edilen kilitlenme')" -eq 1 ] && [ "$members" -eq 4 ] &&
+   grep -q "tampon bağımlılık döngüsü" "$TMP/comp.out" && consistent comp && all_joined comp; then
+    ok "karşılıklı bekleyen dört aktarıcı tek tampon kilitlenmesi olarak sayıldı"
+else
+    bad "tampon kilitlenmesi grubu (kilitlenme: $(num comp 'Tespit edilen kilitlenme'), üye: $members)"
+fi
+
+# Yanlış alarm olmamalı: kilitlenmenin imkânsız olduğu, semaforların sürekli
+# bekleyip uyandığı yoğun bir koşuda dedektör 10 ms'de bir taradığı halde
+# kilitlenme ya da kalıcı bloke raporlamamalı
+run nofa "$DIR/rt_no_false_alarm.conf"
+if [ "$(num nofa 'Tespit edilen kilitlenme')" -eq 0 ] && [ "$(num nofa 'Döngüsüz kalıcı bloke')" -eq 0 ] &&
+   [ "$(num nofa 'Dedektör taraması')" -ge 100 ] && consistent nofa; then
+    ok "yoğun semafor trafiğinde yanlış kilitlenme alarmı yok"
+else
+    bad "yanlış alarm testi (kilitlenme: $(num nofa 'Tespit edilen kilitlenme'), kalıcı bloke: $(num nofa 'Döngüsüz kalıcı bloke'))"
+fi
+
 # Kapasite bütün koşularda korunmalı: hiçbir tamponun en yüksek doluluğu
 # kapasitesini aşmamalı (kilitlenme ve kurtarma koşuları dahil)
 over=""
-for r in norec rec ord load two tworec multi; do
+for r in norec rec ord load two tworec multi comp nofa; do
     sed -n '/--- 6)/,/^(DOLUBEK/p' "$TMP/$r.out" |
         awk 'NR > 2 && NF >= 6 && $2 ~ /^[0-9]+$/ { n++; if ($6 > $2) o = 1 } END { exit !(n && !o) }' ||
         over="$over $r"
 done
 if [ -z "$over" ]; then
-    ok "yedi koşunun hiçbirinde tampon kapasitesi aşılmadı"
+    ok "dokuz koşunun hiçbirinde tampon kapasitesi aşılmadı"
 else
     bad "kapasite aşıldı ya da tablo okunamadı:$over"
 fi

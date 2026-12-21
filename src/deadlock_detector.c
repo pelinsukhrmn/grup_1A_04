@@ -3,7 +3,8 @@
  * Her taramada registry'nin kopyası alınır, ilerleyebilen thread'ler işaretlenir,
  * kalanlar (takılı küme) üzerinde wait-for graph'ta DFS ile döngü aranır.
  * Aynı döngü üst üste iki taramada aynı epoch'larla görülürse kilitlenme sayıyoruz.
- * Ortak üyesi olmayan döngülerin her biri ayrı bir kilitlenme olarak izleniyor.
+ * Takılı kümenin her güçlü bağlı bileşeni (birbirini karşılıklı bekleyen grup) ayrı
+ * bir kilitlenme olarak izleniyor.
  */
 #include "deadlock_detector.h"
 #include "logger.h"
@@ -37,6 +38,12 @@ static pthread_mutex_t g_reg_mx = PTHREAD_MUTEX_INITIALIZER;
 /* kurbanın geri alma yaptığı an, kilitlenme süresini doğru hesaplamak için */
 static int64_t g_last_abort_ns = 0;
 
+/* semafor jetonu sayaçları, [tampon][DD_SEM_ITEM / DD_SEM_SLOT].
+ * posts sem_post'tan önce, takes jeton alındıktan sonra artıyor; bekleyerek
+ * alınanlarda takes defterle aynı kilit altında artıyor. */
+static atomic_ullong g_posts[MAX_BUFFERS][2];
+static atomic_ullong g_takes[MAX_BUFFERS][2];
+
 static pthread_t g_det_thread;
 static atomic_int g_det_stop;
 static int g_det_running = 0;
@@ -50,7 +57,7 @@ typedef struct {
     uint64_t epoch[MAX_THREADS];
 } sig_t_;
 
-/* ortak üyesi olmayan döngü sayısı en fazla thread sayısının yarısı olabilir */
+/* her kilitlenmede en az iki thread var, en fazla bu kadar eşzamanlı kilitlenme olur */
 #define MAX_CYCLES (MAX_THREADS / 2)
 
 typedef struct {
@@ -60,9 +67,9 @@ typedef struct {
     int64_t last_remind_ns;
 } active_t;
 
-static sig_t_ g_prev_cycles[MAX_CYCLES];   /* önceki taramada görülen döngüler */
+static sig_t_ g_prev_cycles[MAX_CYCLES];   /* önceki taramada görülen kilitlenmeler */
 static int g_n_prev = 0;
-static active_t g_active[MAX_CYCLES];      /* raporlanmış, hâlâ süren döngüler */
+static active_t g_active[MAX_CYCLES];      /* raporlanmış, hâlâ süren kilitlenmeler */
 static int g_n_active = 0;
 static int64_t g_dl_start_ns = 0;          /* en az bir döngünün sürdüğü aralığın başı */
 static sig_t_ g_prev_stuck, g_reported_stuck;
@@ -97,8 +104,13 @@ int dd_init(app_t *app)
     memset(g_reg, 0, sizeof g_reg);
     memset(&g_stats, 0, sizeof g_stats);
     g_stats.first_deadlock_s = -1.0;
-    for (int b = 0; b < MAX_BUFFERS; b++)
+    for (int b = 0; b < MAX_BUFFERS; b++) {
         g_holder[b] = -1;
+        for (int k = 0; k < 2; k++) {
+            atomic_store(&g_posts[b][k], 0);
+            atomic_store(&g_takes[b][k], 0);
+        }
+    }
     for (int i = 0; i < g_n; i++) {
         g_reg[i].state = TS_NEW;
         g_reg[i].res = -1;
@@ -164,6 +176,29 @@ int dd_take_abort(int tid)
     return r;
 }
 
+void dd_sem_posting(int buf, int sem)
+{
+    atomic_fetch_add(&g_posts[buf][sem], 1);
+}
+
+void dd_sem_taken(int buf, int sem)
+{
+    atomic_fetch_add(&g_takes[buf][sem], 1);
+}
+
+void dd_wait_done(int tid, int buf, int sem, int got)
+{
+    pthread_mutex_lock(&g_reg_mx);
+    if (got)
+        atomic_fetch_add(&g_takes[buf][sem], 1);
+    entry_t *e = &g_reg[tid];
+    e->state = TS_RUNNING;
+    e->res = -1;
+    e->epoch++;
+    e->since_ns = now_ns();
+    pthread_mutex_unlock(&g_reg_mx);
+}
+
 /* --- analiz --- */
 typedef struct {
     int n, nb;
@@ -173,7 +208,10 @@ typedef struct {
     int empty_val[MAX_BUFFERS];
     int prog[MAX_THREADS];       /* ilerleyebilir mi */
     int in_s[MAX_THREADS];       /* takılı kümede mi */
-    int skip[MAX_THREADS];       /* bu taramada başka döngüye atanmış */
+    int skip[MAX_THREADS];       /* döngü aranırken atlanacaklar */
+    uint64_t takes[MAX_BUFFERS][2];
+    /* semaforu geçmiş ama defteri henüz güncellememiş thread sayısı (üst sınır) */
+    int64_t inflight[MAX_BUFFERS][2];
     int64_t now;
 } scan_t;
 
@@ -269,6 +307,56 @@ static int reaches(const scan_t *s, int from, const int *target)
     return 0;
 }
 
+/* Tarjan: takılı kümenin güçlü bağlı bileşenleri. comp[i] bileşen numarası
+ * (takılı değilse -1), dönüş bileşen sayısı. */
+typedef struct {
+    int index[MAX_THREADS], low[MAX_THREADS], on[MAX_THREADS];
+    int stack[MAX_THREADS], top, counter, ncomp;
+} tarjan_t;
+
+static void strongconnect(const scan_t *s, int v, tarjan_t *t, int *comp)
+{
+    t->index[v] = t->low[v] = t->counter++;
+    t->stack[t->top++] = v;
+    t->on[v] = 1;
+    int nb[MAX_THREADS];
+    int k = edges_of(s, v, 0, nb);
+    for (int i = 0; i < k; i++) {
+        int w = nb[i];
+        if (t->index[w] < 0) {
+            strongconnect(s, w, t, comp);
+            if (t->low[w] < t->low[v])
+                t->low[v] = t->low[w];
+        } else if (t->on[w] && t->index[w] < t->low[v]) {
+            t->low[v] = t->index[w];
+        }
+    }
+    if (t->low[v] == t->index[v]) {
+        int w;
+        do {
+            w = t->stack[--t->top];
+            t->on[w] = 0;
+            comp[w] = t->ncomp;
+        } while (w != v);
+        t->ncomp++;
+    }
+}
+
+static int find_sccs(const scan_t *s, int *comp)
+{
+    static tarjan_t t;
+    t.top = t.counter = t.ncomp = 0;
+    for (int i = 0; i < s->n; i++) {
+        t.index[i] = -1;
+        t.on[i] = 0;
+        comp[i] = -1;
+    }
+    for (int i = 0; i < s->n; i++)
+        if (s->in_s[i] && t.index[i] < 0)
+            strongconnect(s, i, &t, comp);
+    return t.ncomp;
+}
+
 /* ilerleyebilenleri değişiklik kalmayana kadar işaretle. öğe/yer bekleyen için
  * karşı taraftan birinin ilerleyebilmesi yetiyor */
 static void reduce(scan_t *s)
@@ -289,12 +377,12 @@ static void reduce(scan_t *s)
                 int h = s->holder[e->res];
                 ok = (h < 0) || (h != i && s->prog[h]);
             } else if (e->state == TS_WAIT_ITEM) {
-                ok = s->full_val[e->res] > 0;
+                ok = s->full_val[e->res] > 0 || s->inflight[e->res][DD_SEM_ITEM] > 0;
                 for (int j = 0; j < s->n && !ok; j++)
                     if (g_app->workers[j].out_buf == e->res && s->prog[j])
                         ok = 1;
             } else { /* TS_WAIT_SLOT */
-                ok = s->empty_val[e->res] > 0;
+                ok = s->empty_val[e->res] > 0 || s->inflight[e->res][DD_SEM_SLOT] > 0;
                 for (int j = 0; j < s->n && !ok; j++)
                     if (g_app->workers[j].in_buf == e->res && s->prog[j])
                         ok = 1;
@@ -423,10 +511,11 @@ static void analyze_contention(scan_t *s)
     }
 }
 
-/* in_cycle: bu taramada herhangi bir döngüde olanlar. Raporlanan kilitlenmenin
- * başladığı an (döngüyü kapatan son bekleme) döner. */
-static int64_t report_deadlock(scan_t *s, const int *cyc, int clen, int via_lock_only,
-                               const int *in_cycle)
+/* cyc: gösterilen döngü, mem: kilitlenmedeki bütün thread'ler (döngüyü içeren
+ * bileşen), in_cycle: bu taramada herhangi bir kilitlenmede olanlar. Kilitlenmenin
+ * başladığı an (onu kapatan son bekleme) döner. */
+static int64_t report_deadlock(scan_t *s, const int *cyc, int clen, const int *mem, int mlen,
+                               int via_lock_only, const int *in_cycle)
 {
     g_stats.deadlocks++;
     double t = elapsed_s();
@@ -435,9 +524,9 @@ static int64_t report_deadlock(scan_t *s, const int *cyc, int clen, int via_lock
 
     /* gecikme = döngüyü kapatan son beklemeden bu yana geçen süre */
     int64_t formed = 0;
-    for (int i = 0; i < clen; i++)
-        if (s->snap[cyc[i]].since_ns > formed)
-            formed = s->snap[cyc[i]].since_ns;
+    for (int i = 0; i < mlen; i++)
+        if (s->snap[mem[i]].since_ns > formed)
+            formed = s->snap[mem[i]].since_ns;
     int64_t latency = s->now - formed;
     g_stats.detect_latency_ns += latency;
     if (latency > g_stats.max_detect_latency_ns)
@@ -454,17 +543,17 @@ static int64_t report_deadlock(scan_t *s, const int *cyc, int clen, int via_lock
             (unsigned long long)g_stats.deadlocks, t, latency / 1e6);
     log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR", "Döngüsel bekleme (%s): %s",
             via_lock_only ? "kilit döngüsü" : "tampon bağımlılık döngüsü", chain);
-    for (int i = 0; i < clen; i++) {
+    for (int i = 0; i < mlen; i++) {
         char d[400];
-        describe(s, cyc[i], d, sizeof d);
+        describe(s, mem[i], d, sizeof d);
         log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR", "  %s", d);
     }
 
     /* diğerleri: döngüde olmayıp bu döngüye bağlı olduğu için bekleyenler.
      * Başka bir döngünün üyeleri burada sayılmıyor, onlar ayrı raporlanıyor. */
     int mine[MAX_THREADS] = {0}, shown[MAX_THREADS] = {0};
-    for (int j = 0; j < clen; j++)
-        mine[cyc[j]] = shown[cyc[j]] = 1;
+    for (int j = 0; j < mlen; j++)
+        mine[mem[j]] = shown[mem[j]] = 1;
     char others[1024] = "";
     int n_other = 0;
     for (int i = 0; i < s->n; i++) {
@@ -515,11 +604,11 @@ static int64_t report_deadlock(scan_t *s, const int *cyc, int clen, int via_lock
     /* kurban: kilit tutup kilit bekleyenlerden en son beklemeye gireni
      * (en az iş kaybeden o) */
     int victim = -1;
-    for (int i = 0; i < clen; i++) {
-        const entry_t *e = &s->snap[cyc[i]];
+    for (int i = 0; i < mlen; i++) {
+        const entry_t *e = &s->snap[mem[i]];
         if (e->state == TS_WAIT_LOCK && e->held) {
             if (victim < 0 || e->since_ns > s->snap[victim].since_ns)
-                victim = cyc[i];
+                victim = mem[i];
         }
     }
     if (victim < 0) {
@@ -584,11 +673,28 @@ static void scan(void)
     pthread_mutex_lock(&g_reg_mx);
     memcpy(s.snap, g_reg, sizeof(entry_t) * (size_t)s.n);
     memcpy(s.holder, g_holder, sizeof(int) * (size_t)s.nb);
+    for (int b = 0; b < s.nb; b++)
+        for (int k = 0; k < 2; k++)
+            s.takes[b][k] = atomic_load(&g_takes[b][k]);
     pthread_mutex_unlock(&g_reg_mx);
     s.now = now_ns();
+    /* Semaforlar defterden sonra okunuyor. Bu arada semaforu geçip defteri henüz
+     * güncellememiş bir thread bekliyor görünür. Sayaçlardan bunu yakalıyoruz:
+     *   post sayısı + başlangıç - semafor - (defterdeki) alma sayısı
+     * = post'u yarım kalan + jetonu alıp henüz yazmayan + defterden sonra alan.
+     * Okuma sırası (alma, semafor, post) bu farkı ancak büyütebilir; sıfırdan
+     * büyükse o tampondaki bekleyenler ilerleyebilir sayılıyor. */
     for (int b = 0; b < s.nb; b++) {
         sem_getvalue(&g_app->buffers[b].full_slots, &s.full_val[b]);
         sem_getvalue(&g_app->buffers[b].empty_slots, &s.empty_val[b]);
+        /* bazı gerçeklemeler bekleyen varken negatif döndürüyor, gerçek değer 0 */
+        if (s.full_val[b] < 0) s.full_val[b] = 0;
+        if (s.empty_val[b] < 0) s.empty_val[b] = 0;
+        int64_t init[2] = {0, g_app->buffers[b].capacity};
+        int vals[2] = {s.full_val[b], s.empty_val[b]};
+        for (int k = 0; k < 2; k++)
+            s.inflight[b][k] = (int64_t)atomic_load(&g_posts[b][k]) + init[k] - vals[k] -
+                               (int64_t)s.takes[b][k];
     }
 
     reduce(&s);
@@ -605,32 +711,48 @@ static void scan(void)
         return;
     }
 
-    /* ortak üyesi olmayan bütün döngüleri topla: önce sadece kilit kenarlarıyla,
-     * sonra tamponları da katarak. Bulunan döngünün üyeleri sonraki aramalarda
-     * atlanıyor, yoksa DFS hep aynı döngüyü bulup ikincisini gözden kaçırıyor. */
-    static struct { int len, via_lock; int m[MAX_THREADS]; } found[MAX_CYCLES];
+    /* Her kilitlenme, takılı kümenin en az iki thread'li bir güçlü bağlı bileşenidir:
+     * üyeleri birbirini karşılıklı bekliyor. Kilit kenarlarında her thread tek bir
+     * kilit beklediğinden böyle bir bileşen tek bir döngüdür. Tampon kenarlarında ise
+     * aynı grupta birden çok döngü olabilir; onları ayrı saymak aynı kilitlenmeyi
+     * birden çok kez saymak olurdu. Gösterim ve kurban için bileşenin içinden bir
+     * döngü seçiliyor, önce yalnızca kilit kenarlarıyla. */
+    static struct { int len, via_lock, mlen; int m[MAX_THREADS], mem[MAX_THREADS]; } found[MAX_CYCLES];
     static sig_t_ sigs[MAX_CYCLES];
+    int comp[MAX_THREADS];
+    int ncomp = find_sccs(&s, comp);
     int nf = 0;
     int in_cycle[MAX_THREADS] = {0};
-    memset(s.skip, 0, sizeof s.skip);
-    for (int pass = 1; pass >= 0; pass--) {
-        while (nf < MAX_CYCLES) {
-            int len = find_cycle(&s, pass, found[nf].m);
-            if (!len)
-                break;
-            found[nf].len = len;
-            found[nf].via_lock = pass;
-            for (int j = 0; j < len; j++)
-                s.skip[found[nf].m[j]] = in_cycle[found[nf].m[j]] = 1;
-            make_sig(&s, found[nf].m, len, &sigs[nf]);
-            nf++;
+    for (int c = 0; c < ncomp && nf < MAX_CYCLES; c++) {
+        int mlen = 0;
+        for (int i = 0; i < s.n; i++)
+            if (comp[i] == c)
+                found[nf].mem[mlen++] = i;
+        if (mlen < 2)
+            continue;
+        for (int i = 0; i < s.n; i++)
+            s.skip[i] = (comp[i] != c);
+        int via_lock = 1;
+        int len = find_cycle(&s, 1, found[nf].m);
+        if (!len) {
+            via_lock = 0;
+            len = find_cycle(&s, 0, found[nf].m);
         }
+        if (!len)          /* güçlü bağlı ve 2+ üyeli bileşende olmaz */
+            continue;
+        found[nf].len = len;
+        found[nf].via_lock = via_lock;
+        found[nf].mlen = mlen;
+        for (int j = 0; j < mlen; j++)
+            in_cycle[found[nf].mem[j]] = 1;
+        make_sig(&s, found[nf].mem, mlen, &sigs[nf]);
+        nf++;
     }
     memset(s.skip, 0, sizeof s.skip);   /* raporda bütün kenarlar görünsün */
 
     if (nf) {
         g_prev_stuck.n = 0;
-        /* raporlanmış ama artık görünmeyen döngü çözülmüş demek */
+        /* raporlanmış ama artık görünmeyen kilitlenme çözülmüş demek */
         for (int k = g_n_active - 1; k >= 0; k--)
             if (!sig_in(&g_active[k].sig, sigs, nf))
                 end_active(k, s.now, "döngü çözüldü");
@@ -645,13 +767,14 @@ static void scan(void)
                     a->last_remind_ns = s.now;
                     log_msg(LOG_WARN, CAT_DEADLOCK, "DEDEKTOR",
                             "Kilitlenme #%llu sürüyor (%.1f s): %d iş parçacığı döngüde",
-                            (unsigned long long)a->no, (s.now - a->start_ns) / 1e9, found[c].len);
+                            (unsigned long long)a->no, (s.now - a->start_ns) / 1e9, found[c].mlen);
                 }
             }
             /* yeni döngü: bir önceki taramada da aynen görüldüyse kesinleşir */
             if (done || !sig_in(&sigs[c], g_prev_cycles, g_n_prev))
                 continue;
-            int64_t formed = report_deadlock(&s, found[c].m, found[c].len, found[c].via_lock, in_cycle);
+            int64_t formed = report_deadlock(&s, found[c].m, found[c].len, found[c].mem, found[c].mlen,
+                                             found[c].via_lock, in_cycle);
             if (g_n_active == 0 || formed < g_dl_start_ns)
                 g_dl_start_ns = formed;
             active_t *a = &g_active[g_n_active++];
