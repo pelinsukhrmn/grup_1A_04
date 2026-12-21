@@ -229,7 +229,7 @@ süreleri (toplam ve çalışma süresine oranı), kilitlenme sayısı ve sıkl�
 ## Dizin yapısı
 
 ```
-isletim_sistemleri/
+grup_projesi/
 ├── Makefile
 ├── README.md
 ├── config/          yapılandırma dosyaları
