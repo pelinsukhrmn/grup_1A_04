@@ -1,0 +1,91 @@
+---------------- YAPILANDIRMA ----------------
+Çalışma süresi : 60 s
+Kilit modu     : safe
+Kurtarma       : kapalı
+Dedektör       : her 100 ms
+Tamponlar      : A[6]
+İş parçacıkları (2 üretici, 2 tüketici):
+  P1    üretici  -> A   her 10 ms
+  P2    üretici  -> A   her 10 ms
+  C1    tüketici A ->     işlem 10 ms
+  C2    tüketici A ->     işlem 10 ms
+----------------------------------------------
+[2026-12-21 16:32:36.668] [+   0.000s] [MAIN    ] [SISTEM  ] Başlatılıyor: config/experiment1.conf, 60 s, log: logs/experiment1.log
+[2026-12-21 16:32:36.668] [+   0.000s] [P1      ] [SISTEM  ] Üretici P1 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:32:36.668] [+   0.000s] [P2      ] [SISTEM  ] Üretici P2 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:32:36.668] [+   0.000s] [C1      ] [SISTEM  ] Tüketici C1 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:32:36.668] [+   0.000s] [C2      ] [SISTEM  ] Tüketici C2 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:32:36.668] [+   0.000s] [DEDEKTOR] [DEADLOCK] Kilitlenme dedektörü başladı (bekleme grafiği analizi, periyot 100 ms)
+[2026-12-21 16:32:41.685] [+   5.018s] [MAIN    ] [METRIK  ] Durum: üretilen=986 tüketilen=986 doluluk: A=0/6
+[2026-12-21 16:32:46.700] [+  10.033s] [MAIN    ] [METRIK  ] Durum: üretilen=1972 tüketilen=1972 doluluk: A=0/6
+[2026-12-21 16:32:51.714] [+  15.048s] [MAIN    ] [METRIK  ] Durum: üretilen=2959 tüketilen=2958 doluluk: A=1/6
+[2026-12-21 16:32:56.679] [+  20.013s] [MAIN    ] [METRIK  ] Durum: üretilen=3936 tüketilen=3935 doluluk: A=1/6
+[2026-12-21 16:33:01.697] [+  25.031s] [MAIN    ] [METRIK  ] Durum: üretilen=4922 tüketilen=4921 doluluk: A=1/6
+[2026-12-21 16:33:06.715] [+  30.049s] [MAIN    ] [METRIK  ] Durum: üretilen=5908 tüketilen=5907 doluluk: A=1/6
+[2026-12-21 16:33:11.681] [+  35.015s] [MAIN    ] [METRIK  ] Durum: üretilen=6884 tüketilen=6883 doluluk: A=1/6
+[2026-12-21 16:33:16.702] [+  40.036s] [MAIN    ] [METRIK  ] Durum: üretilen=7866 tüketilen=7865 doluluk: A=1/6
+[2026-12-21 16:33:21.674] [+  45.011s] [MAIN    ] [METRIK  ] Durum: üretilen=8832 tüketilen=8831 doluluk: A=1/6
+[2026-12-21 16:33:26.704] [+  50.041s] [MAIN    ] [METRIK  ] Durum: üretilen=9804 tüketilen=9803 doluluk: A=1/6
+[2026-12-21 16:33:31.681] [+  55.018s] [MAIN    ] [METRIK  ] Durum: üretilen=10772 tüketilen=10771 doluluk: A=1/6
+[2026-12-21 16:33:36.707] [+  60.044s] [MAIN    ] [METRIK  ] Durum: üretilen=11746 tüketilen=11746 doluluk: A=0/6
+[2026-12-21 16:33:36.707] [+  60.044s] [MAIN    ] [SISTEM  ] Süre doldu, iş parçacıklarına durma sinyali veriliyor
+[2026-12-21 16:33:36.713] [+  60.050s] [P1      ] [SISTEM  ] Üretici P1 sonlandı (5873 öğe üretildi)
+[2026-12-21 16:33:36.713] [+  60.050s] [P2      ] [SISTEM  ] Üretici P2 sonlandı (5873 öğe üretildi)
+[2026-12-21 16:33:36.713] [+  60.050s] [DEDEKTOR] [DEADLOCK] Kilitlenme dedektörü durdu (588 tarama)
+[2026-12-21 16:33:36.713] [+  60.050s] [C1      ] [SISTEM  ] Tüketici C1 sonlandı (5872 öğe tüketildi)
+[2026-12-21 16:33:36.714] [+  60.051s] [C2      ] [SISTEM  ] Tüketici C2 sonlandı (5874 öğe tüketildi)
+[2026-12-21 16:33:36.714] [+  60.051s] [MAIN    ] [SISTEM  ] Tüm iş parçacıkları sonlandı (4/4 join edildi)
+
+==================== DENEY SONUÇLARI: experiment1 ====================
+Yapılandırma        : config/experiment1.conf
+Kilit modu          : safe, kurtarma kapalı
+Ölçülen süre        : 60.051 s (yapılandırılan 60 s)
+İş parçacıkları     : 2 üretici, 2 tüketici (+1 dedektör, +1 ana)
+
+--- 1) VERİM (THROUGHPUT) ---
+Üretilen öğe        : 11746  (195.60 öğe/s)
+Tüketilen öğe       : 11746  (195.60 öğe/s)  [tüm tampon çıkarmaları]
+  - son tüketim     : 11746  (195.60 öğe/s)  [sistemden çıkan]
+  - aktarım         : 0  (0.00 öğe/s)  [işlenip başka tampona üretilen]
+Süre sonunda yerleştirilemeyen öğe: 0
+
+--- 2) ORTALAMA BEKLEME SÜRELERİ ---
+Üretici, boş yer (tampon dolu)  : 0.000 ms/işlem  | 0/11746 işlemde bekledi (0.0%), bekleyenlerde ort. 0.000 ms
+Tüketici, öğe (tampon boş)      : 0.009 ms/işlem  | 1073/11746 işlemde bekledi (9.1%), bekleyenlerde ort. 0.093 ms
+Mutex kilidi                    : 0.0037 ms/işlem  | 1318/23492 alımda kilit meşguldü (5.61%)
+Öğenin tamponda bekleme süresi  : 4.091 ms (ortalama, 11746 öğe)
+
+--- 3) CPU KULLANIMI ---
+Proses CPU zamanı   : 1.229 s
+CPU kullanımı       : 2.05% (tek çekirdeğe göre), 0.073% (28 mantıksal çekirdeğin toplamına göre)
+
+--- 4) İŞ PARÇACIĞI BLOKE OLMA SÜRELERİ ---
+Ortalama bloke oranı: 0.08% (üreticiler 0.04%, tüketiciler 0.12%), en yüksek 0.12%
+Tek seferde en uzun bloke: 1.307 ms
+ID     TÜR      BAĞLANTI     MS ÜRETİM TÜKETİM  AKTARIM  GERİ BOŞYERBEK  ÖĞEBEK KİLİTBEK   BLOKE%  MAKSBLOKE
+P1     üretici  ->A           10     5873        0        0      0     0.00s     0.00s    0.027s    0.04%     0.71ms
+P2     üretici  ->A           10     5873        0        0      0     0.00s     0.00s    0.021s    0.04%     0.45ms
+C1     tüketici A->           10        0     5872        0      0     0.00s     0.05s    0.020s    0.12%     1.31ms
+C2     tüketici A->           10        0     5874        0      0     0.00s     0.05s    0.019s    0.11%     0.73ms
+
+--- 5) KİLİTLENME (DEADLOCK) ---
+Tespit edilen kilitlenme : 0
+Kilitlenme sıklığı       : 0.00 /dakika
+Kurtarma (kurban seçimi) : 0, geri alınan işlem: 0
+Döngüsüz kalıcı bloke    : 0
+Uzun süreli bloke uyarısı: 0 (>= 1 s)
+Dedektör taraması        : 588 (ortalama 2.7 µs/tarama)
+
+--- 6) TAMPONLAR VE KAYNAK ÇEKİŞMESİ ---
+TAMPON   KAP    EKLEME  ÇIKARMA    SON   MAKS   ORTDOL   DOLUBEK   BOŞBEK MAKSKİLİTB    MAKSYERB  MAKSÖĞEB
+A          6     11746     11746      0      3     0.80         0      1073           1           0           1
+(DOLUBEK/BOŞBEK: tampon dolu/boş bulunduğu için beklenen işlem sayısı;
+ MAKS*B: dedektör taramalarında aynı anda görülen en fazla bekleyen)
+
+--- 7) TUTARLILIK (THREAD GÜVENLİĞİ) KONTROLÜ ---
+BAŞARILI: A: ekleme 11746=11746, çıkarma 11746=11746, kalan 0, sem(dolu=0,boş=6) OK
+======================================================================
+Sonuç raporu : results/experiment1_metrics.txt
+İş parçacığı CSV: results/experiment1_threads.csv
+Özet satırı eklendi: results/summary.csv
+Ayrıntılı log: logs/experiment1.log (143368 satır)

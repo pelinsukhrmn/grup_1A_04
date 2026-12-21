@@ -1,0 +1,5 @@
+id,tur,giris,cikis,ms,uretilen,tuketilen,aktarilan,geri_alinan,bosyer_islem,bosyer_bekleme,bosyer_bekleme_s,oge_islem,oge_bekleme,oge_bekleme_s,kilit_islem,kilit_mesgul,kilit_bekleme_s,toplam_bloke_s,calisma_s,bloke_yuzde,maks_bloke_ms,ort_oge_tamponda_ms
+P1,uretici,,A,10,5873,0,0,0,5873,0,0.000000,0,0,0.000000,5873,364,0.026852,0.026852,60.049600,0.0447,0.708,0.0000
+P2,uretici,,A,10,5873,0,0,0,5873,0,0.000000,0,0,0.000000,5873,378,0.021494,0.021494,60.049638,0.0358,0.446,0.0000
+C1,tuketici,A,,10,0,5872,0,0,0,0,0.000000,5872,555,0.054097,5872,296,0.020486,0.074583,60.049657,0.1242,1.307,4.3422
+C2,tuketici,A,,10,0,5874,0,0,0,0,0.000000,5874,518,0.046193,5874,280,0.018844,0.065037,60.050665,0.1083,0.731,3.8397
