@@ -120,6 +120,11 @@ static int sem_wait_tracked(worker_t *w, buffer_t *b, sem_t *sem, const char *se
             result = SYNC_STOP;
             break;
         }
+        /* tampon kilitlenmesinde dedektör boş yer bekleyen bir aktarıcıyı kurban seçebilir */
+        if (st == TS_WAIT_SLOT && dd_take_abort(w->idx)) {
+            result = SYNC_ABORT;
+            break;
+        }
     }
     int64_t waited = now_ns() - t0;
     *wait_ns += waited;

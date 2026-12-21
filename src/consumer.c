@@ -35,6 +35,14 @@ static int consume_safe(worker_t *w, buffer_t *in, buffer_t *out)
         it.value = process_value(it.value);
         it.hops++;
         r = buffer_insert(w, out, &it);
+        if (r == SYNC_ABORT) {
+            /* tampon kilitlenmesinde kurban seçildik: öğeyi at, girişten almaya dön */
+            w->st.dropped++;
+            log_msg(LOG_WARN, CAT_DEADLOCK, w->id,
+                    "%s, %s tamponunda yer açılmadığı için %d değerini attı (kurtarma)",
+                    w->id, out->name, it.value);
+            return SYNC_OK;
+        }
         if (r != SYNC_OK) {
             w->st.lost_at_stop++;
             return r;
@@ -57,6 +65,25 @@ static int consume_nested(worker_t *w, buffer_t *in, buffer_t *out, int ordered)
     if (r != SYNC_OK)
         return r;
     r = sync_wait_slot(w, out);
+    if (r == SYNC_ABORT) {
+        /* tampon kilitlenmesinde kurban seçildik: ayırdığımız öğeyi girişten çıkarıp
+         * atıyoruz, böylece giriş tamponunda bir yer açılıyor */
+        if (sync_lock(w, in, 0) != SYNC_OK) {
+            sync_post_item(w, in);
+            return SYNC_STOP;
+        }
+        item_t it;
+        buffer_take_locked(in, &it);
+        sync_unlock(w, in);
+        sync_post_slot(w, in);
+        w->st.consumed++;
+        w->st.dropped++;
+        atomic_fetch_add(&w->app->live_consumed, 1);
+        log_msg(LOG_WARN, CAT_DEADLOCK, w->id,
+                "%s, %s tamponunda yer açılmadığı için %d değerini %s tamponundan çıkarıp attı (kurtarma)",
+                w->id, out->name, it.value, in->name);
+        return SYNC_OK;
+    }
     if (r != SYNC_OK) {
         sync_post_item(w, in);
         return r;

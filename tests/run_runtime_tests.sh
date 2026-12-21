@@ -151,6 +151,31 @@ else
     bad "tampon kilitlenmesi grubu (kilitlenme: $(num comp 'Tespit edilen kilitlenme'), üye: $members)"
 fi
 
+# Tampon kilitlenmesinde kurtarma: kilit tutan olmadığı için geri alma yer açmaz,
+# kurban seçilen aktarıcı bir öğe atar. Her kurtarmada bir öğe atılmalı (süre biterken
+# seçilen en fazla bir kurban atmak yerine durabilir), kilitlenme çözülmeli, geri alma
+# olmamalı ve sayaçlar (atılan öğe çıkarma olarak) tutmalı
+drop_ok() {
+    picked=$(num "$1" 'Kurtarma (kurban seçimi)')
+    dropped=$(num "$1" 'Atılan öğe (kurtarma)')
+    undone=$(grep "geri alınan işlem" "$TMP/$1.out" | head -1 | sed 's/.*geri alınan işlem: *\([0-9][0-9]*\).*/\1/')
+    [ "$dropped" -ge 1 ] && [ "$dropped" -le "$picked" ] && [ $((picked - dropped)) -le 1 ] &&
+    [ "${undone:-1}" -eq 0 ] && grep -q "sona erdi (döngü çözüldü)" "$TMP/$1.log" &&
+    consistent "$1" && all_joined "$1"
+}
+run brec "$DIR/rt_buffer_recovery.conf"
+if drop_ok brec; then
+    ok "ordered modda tampon kilitlenmesi ayrılan öğe atılarak çözüldü ($dropped öğe)"
+else
+    bad "tampon kilitlenmesi kurtarması, ordered (seçilen ${picked:-?}, atılan ${dropped:-?}, çıkış $rc)"
+fi
+run brecs "$DIR/rt_buffer_recovery_safe.conf"
+if drop_ok brecs; then
+    ok "safe modda tampon kilitlenmesi eldeki öğe atılarak çözüldü ($dropped öğe)"
+else
+    bad "tampon kilitlenmesi kurtarması, safe (seçilen ${picked:-?}, atılan ${dropped:-?}, çıkış $rc)"
+fi
+
 # Yanlış alarm olmamalı: kilitlenmenin imkânsız olduğu, semaforların sürekli
 # bekleyip uyandığı yoğun bir koşuda dedektör 10 ms'de bir taradığı halde
 # kilitlenme ya da kalıcı bloke raporlamamalı
@@ -165,13 +190,13 @@ fi
 # Kapasite bütün koşularda korunmalı: hiçbir tamponun en yüksek doluluğu
 # kapasitesini aşmamalı (kilitlenme ve kurtarma koşuları dahil)
 over=""
-for r in norec rec ord load two tworec multi comp nofa; do
+for r in norec rec ord load two tworec multi comp brec brecs nofa; do
     sed -n '/--- 6)/,/^(DOLUBEK/p' "$TMP/$r.out" |
         awk 'NR > 2 && NF >= 6 && $2 ~ /^[0-9]+$/ { n++; if ($6 > $2) o = 1 } END { exit !(n && !o) }' ||
         over="$over $r"
 done
 if [ -z "$over" ]; then
-    ok "dokuz koşunun hiçbirinde tampon kapasitesi aşılmadı"
+    ok "on bir koşunun hiçbirinde tampon kapasitesi aşılmadı"
 else
     bad "kapasite aşıldı ya da tablo okunamadı:$over"
 fi

@@ -192,6 +192,7 @@ void dd_wait_done(int tid, int buf, int sem, int got)
     if (got)
         atomic_fetch_add(&g_takes[buf][sem], 1);
     entry_t *e = &g_reg[tid];
+    e->abort_req = 0;      /* beklemeden çıktıysa eski kurban isteği boşa çıkar */
     e->state = TS_RUNNING;
     e->res = -1;
     e->epoch++;
@@ -611,9 +612,22 @@ static int64_t report_deadlock(scan_t *s, const int *cyc, int clen, const int *m
                 victim = mem[i];
         }
     }
+    /* kilit tutan yoksa bu bir tampon kilitlenmesi: öğelerin hepsi tamponlarda ve geri
+     * alma yer açmıyor. Boş yer bekleyen bir aktarıcı elindeki öğeyi atarak yer açar. */
+    int drop = 0;
+    if (victim < 0) {
+        for (int i = 0; i < mlen; i++) {
+            const entry_t *e = &s->snap[mem[i]];
+            const worker_t *w = &g_app->workers[mem[i]];
+            if (e->state == TS_WAIT_SLOT && w->kind == KIND_CONSUMER && w->out_buf >= 0 &&
+                (victim < 0 || e->since_ns > s->snap[victim].since_ns))
+                victim = mem[i];
+        }
+        drop = 1;
+    }
     if (victim < 0) {
         log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR",
-                "Kurtarma yapılamadı: döngüde geri alınabilir kilit bekleyişi yok");
+                "Kurtarma yapılamadı: kilit bekleyen ya da boş yer bekleyen aktarıcı yok");
         return formed;
     }
     pthread_mutex_lock(&g_reg_mx);
@@ -622,9 +636,14 @@ static int64_t report_deadlock(scan_t *s, const int *cyc, int clen, const int *m
         g_reg[victim].abort_req = 1;
     pthread_mutex_unlock(&g_reg_mx);
     g_stats.recoveries++;
-    log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR",
-            "Kurtarma: %s kurban seçildi; tuttuğu kilidi bırakıp işlemini geri alması istendi",
-            wname(victim));
+    if (drop)
+        log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR",
+                "Kurtarma: %s kurban seçildi; yer açmak için elindeki öğeyi atması istendi (öğe kaybı)",
+                wname(victim));
+    else
+        log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR",
+                "Kurtarma: %s kurban seçildi; tuttuğu kilidi bırakıp işlemini geri alması istendi",
+                wname(victim));
     return formed;
 }
 

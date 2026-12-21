@@ -23,7 +23,7 @@ static const char *pct_suffix(double pct)
 
 /* tüm thread'lerin toplamı */
 typedef struct {
-    uint64_t produced, consumed, forwarded, sink_consumed, aborted, lost;
+    uint64_t produced, consumed, forwarded, sink_consumed, aborted, dropped, lost;
     uint64_t p_slot_ops, p_slot_waits; int64_t p_slot_ns;   /* üreticiler: boş yer */
     uint64_t c_item_ops, c_item_waits; int64_t c_item_ns;   /* tüketiciler: öğe */
     uint64_t f_slot_ops, f_slot_waits; int64_t f_slot_ns;   /* aktarıcılar: boş yer */
@@ -59,6 +59,7 @@ static void aggregate(app_t *app, agg_t *a)
         a->consumed += s->consumed;
         a->forwarded += s->forwarded;
         a->aborted += s->aborted;
+        a->dropped += s->dropped;
         a->lost += s->lost_at_stop;
         if (w->kind == KIND_CONSUMER && w->out_buf < 0)
             a->sink_consumed += s->consumed;
@@ -190,6 +191,9 @@ void metrics_report(app_t *app, FILE *out)
     }
     fprintf(out, "Kurtarma (kurban seçimi) : %llu, geri alınan işlem: %llu\n",
             (unsigned long long)d.recoveries, (unsigned long long)a.aborted);
+    if (a.dropped)
+        fprintf(out, "Atılan öğe (kurtarma)    : %llu (tampon kilitlenmesini çözmek için)\n",
+                (unsigned long long)a.dropped);
     fprintf(out, "Döngüsüz kalıcı bloke    : %llu\n", (unsigned long long)d.stuck_no_cycle);
     fprintf(out, "Uzun süreli bloke uyarısı: %llu (>= 1 s)\n", (unsigned long long)d.long_blocks);
     fprintf(out, "Dedektör taraması        : %llu (ortalama %.1f µs/tarama)\n",

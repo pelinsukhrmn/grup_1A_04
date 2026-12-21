@@ -34,7 +34,7 @@ make clean
 `make run CONFIG=config/experiment1.conf` istenen config ile çalıştırır. `make experiments`
 beş deneyi sırayla çalıştırıp sonuçları `results/` altına yazar (yaklaşık 5 dk sürüyor),
 `make extra` bunlara ek karşılaştırmaları da ekler. `make test` ayrıştırıcı testlerini ve
-kısa çalışma zamanı testlerini çalıştırır (toplam yaklaşık 45 s).
+kısa çalışma zamanı testlerini çalıştırır (toplam yaklaşık 50 s).
 
 ```
 ./producer_consumer <yapilandirma.conf> [-q|-v] [-l log] [-L seviye] [-o dizin] [-n ad] [--check]
@@ -72,7 +72,8 @@ sayı olmayan değer gibi hatalarda program satır numarasıyla birlikte hata ve
 
 Ödevde olmayan üç isteğe bağlı anahtar ekledik. `mode:` aktarıcı tüketicilerin kilit
 stratejisini seçiyor (`safe` varsayılan, `ordered`, `nested`). `recovery:on` kilitlenme
-olunca bir kurban seçip işlemini geri aldırıyor, varsayılanı `off`. `detect:` dedektörün
+olunca bir kurban seçip işlemini geri aldırıyor (tampon kilitlenmesinde kurbana bir öğe
+attırıyor), varsayılanı `off`. `detect:` dedektörün
 tarama periyodu, 10–10000 ms arası, varsayılanı 100.
 
 ## Mimari
@@ -152,7 +153,12 @@ loglanıyor.
 seçiliyor. Kurban kilidi bırakıyor, ayırdığı öğe ve yeri iade ediyor, rastgele bir süre
 bekleyip tekrar deniyor. Bütün üyeleri tamponda yer ya da öğe bekleyen bir kilitlenmede
 (ör. `tests/configs/rt_buffer_component.conf`) kimse kilit tutmuyor ve öğelerin hepsi
-tamponlarda. Bu durumda geri alma yer açmıyor, kilitlenme raporlanıyor ama çözülmüyor.
+tamponlarda, yani geri alma yer açmıyor. Bu durumda boş yer bekleyen aktarıcılardan en son
+beklemeye başlayan kurban seçiliyor ve elindeki öğeyi atıyor: nested/ordered modda ayırdığı
+öğeyi giriş tamponundan çıkarıp atıyor, safe modda elinde tuttuğu öğeyi bırakıyor. Böylece
+bir yer açılıyor. Atılan öğeler "Atılan öğe (kurtarma)" satırında ayrıca sayılıyor ve
+tutarlılık kontrolünde çıkarma olarak hesaba katılıyor. Deney config'lerinde son tüketiciler
+olduğu için bu tür kilitlenme oluşmuyor.
 Bunlardan ayrı olarak her taramada aynı kaynağı bekleyen 2+ thread ve 1 s'den uzun bloke
 kalanlar da raporlanıyor.
 
@@ -188,13 +194,14 @@ bloke kalma süreleri, kilitlenme sayısı, sıklığı ve tespit gecikmesi.
 `make test` iki betik çalıştırıyor. `tests/run_parser_tests.sh` 13 hatalı config'in
 reddedildiğini, geçerlilerin kabul edildiğini ve döngüsüz kalıcı blokenin kilitlenme
 sayılmadığını kontrol ediyor (25 test). `tests/run_runtime_tests.sh` ise `tests/configs/rt_*.conf`
-dosyalarıyla programı 2-4 saniyelik koşularda çalıştırıyor (15 test). Kilitlenme tarafında
+dosyalarıyla programı 2-4 saniyelik koşularda çalıştırıyor (17 test). Kilitlenme tarafında
 nested modda C1-C2 döngüsünün bulunmasına, kurtarma kapalıyken bloke thread'lerin süre sonunda
 join edilmesine ve dedektörün süren kilitlenmeyi kapatıp thread'lerden önce durmasına bakılıyor.
 Kurtarma açıkken geri alınan işlemlerden sonra sayaçların tutması, çözülen döngünün yeniden
 oluşunca tekrar bulunması ve aynı anda oluşan iki bağımsız döngünün ayrı ayrı sayılıp her
 birinde kurban seçilmesi de deneniyor. Karşılıklı bekleyen dört aktarıcının tek bir tampon
-kilitlenmesi sayılması ve kilitlenmenin imkânsız olduğu yoğun bir koşuda dedektör 10 ms'de bir
+kilitlenmesi sayılması, bu kilitlenmenin kurtarma açıkken ordered ve safe modda öğe atılarak
+çözülmesi ve kilitlenmenin imkânsız olduğu yoğun bir koşuda dedektör 10 ms'de bir
 taradığı halde yanlış alarm çıkmaması da test ediliyor. Diğer testler ordered modda kilitlenme
 olmamasını, yoğun yükte ve üç tamponlu bir işlem hattında kapasitenin hiçbir koşuda
 aşılmamasını ve ayrıştırıcının satır uzunluğu sınırını kontrol ediyor. Kilitlenme config'lerinde aktarıcılar
@@ -206,8 +213,8 @@ tutarlılık kontrolü yapılıyor: thread'lerin saydığı ekleme/çıkarma say
 sayaçları ve semafor değerleri birbirini tutmalı. Race condition olsaydı bu eşitlikler bozulurdu.
 
 Programı ThreadSanitizer ile derleyip beş deneyi, Deney 3b ve 3c'yi ve örnek config'i 5'er
-saniye, dokuz `rt_*.conf` test config'ini de kendi süreleriyle çalıştırdık. 17 koşunun hiçbirinde
-veri yarışı uyarısı çıkmadı (`results/tsan_check.txt`). Aynı 17 koşuyu AddressSanitizer,
+saniye, on bir `rt_*.conf` test config'ini de kendi süreleriyle çalıştırdık. 19 koşunun hiçbirinde
+veri yarışı uyarısı çıkmadı (`results/tsan_check.txt`). Aynı 19 koşuyu AddressSanitizer,
 LeakSanitizer ve UndefinedBehaviorSanitizer ile derlenmiş sürümle de tekrarladık; bu ikiliyle
 ayrıştırıcı testlerini de çalıştırdık, böylece hatalı config'lerin hata yolları da denendi.
 Bellek hatası, sızıntı ya da tanımsız davranış bildirilmedi (`results/asan_ubsan_check.txt`):

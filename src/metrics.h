@@ -16,6 +16,7 @@ typedef struct {
     uint64_t consumed;
     uint64_t forwarded;       /* aktarıcının çıkışa koyduğu */
     uint64_t aborted;         /* kurtarmada geri alınan */
+    uint64_t dropped;         /* tampon kilitlenmesinde kurtarma için atılan öğe */
     uint64_t lost_at_stop;
 
     uint64_t slot_ops;
