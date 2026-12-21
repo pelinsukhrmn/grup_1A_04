@@ -1,0 +1,9 @@
+# Derleme çıktıları
+*.o
+*.d
+producer_consumer
+producer_consumer.exe
+# Açılmış (sıkıştırılmamış) loglar
+logs/*.log
+# Rapor üretiminde ara dosyalar
+docs/report_src/__pycache__/
