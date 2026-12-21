@@ -1,0 +1,155 @@
+---------------- YAPILANDIRMA ----------------
+Çalışma süresi : 60 s
+Kilit modu     : safe
+Kurtarma       : kapalı
+Dedektör       : her 100 ms
+Tamponlar      : A[20]
+İş parçacıkları (10 üretici, 10 tüketici):
+  P1    üretici  -> A   her 10 ms
+  P2    üretici  -> A   her 10 ms
+  P3    üretici  -> A   her 10 ms
+  P4    üretici  -> A   her 10 ms
+  P5    üretici  -> A   her 10 ms
+  P6    üretici  -> A   her 10 ms
+  P7    üretici  -> A   her 10 ms
+  P8    üretici  -> A   her 10 ms
+  P9    üretici  -> A   her 10 ms
+  P10   üretici  -> A   her 10 ms
+  C1    tüketici A ->     işlem 10 ms
+  C2    tüketici A ->     işlem 10 ms
+  C3    tüketici A ->     işlem 10 ms
+  C4    tüketici A ->     işlem 10 ms
+  C5    tüketici A ->     işlem 10 ms
+  C6    tüketici A ->     işlem 10 ms
+  C7    tüketici A ->     işlem 10 ms
+  C8    tüketici A ->     işlem 10 ms
+  C9    tüketici A ->     işlem 10 ms
+  C10   tüketici A ->     işlem 10 ms
+----------------------------------------------
+[2026-12-21 16:33:36.823] [+   0.000s] [MAIN    ] [SISTEM  ] Başlatılıyor: config/experiment2.conf, 60 s, log: logs/experiment2.log
+[2026-12-21 16:33:36.823] [+   0.000s] [P1      ] [SISTEM  ] Üretici P1 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:33:36.823] [+   0.000s] [P2      ] [SISTEM  ] Üretici P2 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:33:36.823] [+   0.000s] [P4      ] [SISTEM  ] Üretici P4 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:33:36.823] [+   0.000s] [P5      ] [SISTEM  ] Üretici P5 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:33:36.823] [+   0.000s] [P3      ] [SISTEM  ] Üretici P3 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:33:36.823] [+   0.000s] [P6      ] [SISTEM  ] Üretici P6 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:33:36.823] [+   0.000s] [P7      ] [SISTEM  ] Üretici P7 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:33:36.823] [+   0.000s] [P8      ] [SISTEM  ] Üretici P8 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:33:36.823] [+   0.000s] [P9      ] [SISTEM  ] Üretici P9 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:33:36.823] [+   0.001s] [C1      ] [SISTEM  ] Tüketici C1 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:33:36.823] [+   0.001s] [P10     ] [SISTEM  ] Üretici P10 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:33:36.823] [+   0.001s] [C2      ] [SISTEM  ] Tüketici C2 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:33:36.824] [+   0.001s] [C3      ] [SISTEM  ] Tüketici C3 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:33:36.824] [+   0.001s] [C4      ] [SISTEM  ] Tüketici C4 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:33:36.824] [+   0.001s] [C5      ] [SISTEM  ] Tüketici C5 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:33:36.824] [+   0.001s] [C6      ] [SISTEM  ] Tüketici C6 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:33:36.824] [+   0.001s] [C7      ] [SISTEM  ] Tüketici C7 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:33:36.824] [+   0.001s] [C8      ] [SISTEM  ] Tüketici C8 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:33:36.824] [+   0.001s] [C9      ] [SISTEM  ] Tüketici C9 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:33:36.824] [+   0.001s] [C10     ] [SISTEM  ] Tüketici C10 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:33:36.824] [+   0.001s] [DEDEKTOR] [DEADLOCK] Kilitlenme dedektörü başladı (bekleme grafiği analizi, periyot 100 ms)
+[2026-12-21 16:33:41.844] [+   5.021s] [MAIN    ] [METRIK  ] Durum: üretilen=4919 tüketilen=4919 doluluk: A=0/20
+[2026-12-21 16:33:46.864] [+  10.041s] [MAIN    ] [METRIK  ] Durum: üretilen=9829 tüketilen=9828 doluluk: A=1/20
+[2026-12-21 16:33:51.829] [+  15.008s] [MAIN    ] [METRIK  ] Durum: üretilen=14694 tüketilen=14693 doluluk: A=1/20
+[2026-12-21 16:33:56.843] [+  20.022s] [MAIN    ] [METRIK  ] Durum: üretilen=19623 tüketilen=19619 doluluk: A=4/20
+[2026-12-21 16:34:01.860] [+  25.039s] [MAIN    ] [METRIK  ] Durum: üretilen=24546 tüketilen=24542 doluluk: A=4/20
+[2026-12-21 16:34:06.825] [+  30.004s] [MAIN    ] [METRIK  ] Durum: üretilen=29425 tüketilen=29422 doluluk: A=3/20
+[2026-12-21 16:34:11.843] [+  35.022s] [MAIN    ] [METRIK  ] Durum: üretilen=34348 tüketilen=34344 doluluk: A=4/20
+[2026-12-21 16:34:16.861] [+  40.040s] [MAIN    ] [METRIK  ] Durum: üretilen=39259 tüketilen=39255 doluluk: A=4/20
+[2026-12-21 16:34:21.827] [+  45.008s] [MAIN    ] [METRIK  ] Durum: üretilen=44129 tüketilen=44125 doluluk: A=4/20
+[2026-12-21 16:34:26.845] [+  50.026s] [MAIN    ] [METRIK  ] Durum: üretilen=49050 tüketilen=49046 doluluk: A=4/20
+[2026-12-21 16:34:31.862] [+  55.043s] [MAIN    ] [METRIK  ] Durum: üretilen=53981 tüketilen=53977 doluluk: A=4/20
+[2026-12-21 16:34:36.828] [+  60.009s] [MAIN    ] [METRIK  ] Durum: üretilen=58851 tüketilen=58848 doluluk: A=3/20
+[2026-12-21 16:34:36.829] [+  60.009s] [MAIN    ] [SISTEM  ] Süre doldu, iş parçacıklarına durma sinyali veriliyor
+[2026-12-21 16:34:36.829] [+  60.010s] [P7      ] [SISTEM  ] Üretici P7 sonlandı (5884 öğe üretildi)
+[2026-12-21 16:34:36.829] [+  60.010s] [P10     ] [SISTEM  ] Üretici P10 sonlandı (5885 öğe üretildi)
+[2026-12-21 16:34:36.829] [+  60.010s] [C5      ] [SISTEM  ] Tüketici C5 sonlandı (5885 öğe tüketildi)
+[2026-12-21 16:34:36.829] [+  60.010s] [C6      ] [SISTEM  ] Tüketici C6 sonlandı (5884 öğe tüketildi)
+[2026-12-21 16:34:36.829] [+  60.010s] [C7      ] [SISTEM  ] Tüketici C7 sonlandı (5885 öğe tüketildi)
+[2026-12-21 16:34:36.829] [+  60.010s] [C10     ] [SISTEM  ] Tüketici C10 sonlandı (5884 öğe tüketildi)
+[2026-12-21 16:34:36.829] [+  60.010s] [P4      ] [SISTEM  ] Üretici P4 sonlandı (5885 öğe üretildi)
+[2026-12-21 16:34:36.829] [+  60.010s] [P8      ] [SISTEM  ] Üretici P8 sonlandı (5887 öğe üretildi)
+[2026-12-21 16:34:36.829] [+  60.010s] [P9      ] [SISTEM  ] Üretici P9 sonlandı (5884 öğe üretildi)
+[2026-12-21 16:34:36.829] [+  60.010s] [P5      ] [SISTEM  ] Üretici P5 sonlandı (5885 öğe üretildi)
+[2026-12-21 16:34:36.829] [+  60.010s] [P3      ] [SISTEM  ] Üretici P3 sonlandı (5885 öğe üretildi)
+[2026-12-21 16:34:36.829] [+  60.010s] [P1      ] [SISTEM  ] Üretici P1 sonlandı (5885 öğe üretildi)
+[2026-12-21 16:34:36.830] [+  60.011s] [C2      ] [SISTEM  ] Tüketici C2 sonlandı (5885 öğe tüketildi)
+[2026-12-21 16:34:36.830] [+  60.011s] [P6      ] [SISTEM  ] Üretici P6 sonlandı (5887 öğe üretildi)
+[2026-12-21 16:34:36.830] [+  60.011s] [P2      ] [SISTEM  ] Üretici P2 sonlandı (5884 öğe üretildi)
+[2026-12-21 16:34:36.830] [+  60.011s] [C1      ] [SISTEM  ] Tüketici C1 sonlandı (5885 öğe tüketildi)
+[2026-12-21 16:34:36.830] [+  60.011s] [C9      ] [SISTEM  ] Tüketici C9 sonlandı (5885 öğe tüketildi)
+[2026-12-21 16:34:36.830] [+  60.011s] [C4      ] [SISTEM  ] Tüketici C4 sonlandı (5884 öğe tüketildi)
+[2026-12-21 16:34:36.830] [+  60.011s] [C3      ] [SISTEM  ] Tüketici C3 sonlandı (5886 öğe tüketildi)
+[2026-12-21 16:34:36.839] [+  60.020s] [DEDEKTOR] [DEADLOCK] Kilitlenme dedektörü durdu (589 tarama)
+[2026-12-21 16:34:36.839] [+  60.020s] [C8      ] [SISTEM  ] Tüketici C8 sonlandı (5885 öğe tüketildi)
+[2026-12-21 16:34:36.839] [+  60.020s] [MAIN    ] [SISTEM  ] Tüm iş parçacıkları sonlandı (20/20 join edildi)
+
+==================== DENEY SONUÇLARI: experiment2 ====================
+Yapılandırma        : config/experiment2.conf
+Kilit modu          : safe, kurtarma kapalı
+Ölçülen süre        : 60.020 s (yapılandırılan 60 s)
+İş parçacıkları     : 10 üretici, 10 tüketici (+1 dedektör, +1 ana)
+
+--- 1) VERİM (THROUGHPUT) ---
+Üretilen öğe        : 58851  (980.53 öğe/s)
+Tüketilen öğe       : 58848  (980.48 öğe/s)  [tüm tampon çıkarmaları]
+  - son tüketim     : 58848  (980.48 öğe/s)  [sistemden çıkan]
+  - aktarım         : 0  (0.00 öğe/s)  [işlenip başka tampona üretilen]
+Süre sonunda yerleştirilemeyen öğe: 0
+
+--- 2) ORTALAMA BEKLEME SÜRELERİ ---
+Üretici, boş yer (tampon dolu)  : 0.000 ms/işlem  | 0/58851 işlemde bekledi (0.0%), bekleyenlerde ort. 0.000 ms
+Tüketici, öğe (tampon boş)      : 0.006 ms/işlem  | 2332/58848 işlemde bekledi (4.0%), bekleyenlerde ort. 0.152 ms
+Mutex kilidi                    : 0.0152 ms/işlem  | 13871/117699 alımda kilit meşguldü (11.79%)
+Öğenin tamponda bekleme süresi  : 2.934 ms (ortalama, 58848 öğe)
+
+--- 3) CPU KULLANIMI ---
+Proses CPU zamanı   : 4.715 s
+CPU kullanımı       : 7.86% (tek çekirdeğe göre), 0.281% (28 mantıksal çekirdeğin toplamına göre)
+
+--- 4) İŞ PARÇACIĞI BLOKE OLMA SÜRELERİ ---
+Ortalama bloke oranı: 0.18% (üreticiler 0.16%, tüketiciler 0.20%), en yüksek 0.22%
+Tek seferde en uzun bloke: 2.363 ms
+ID     TÜR      BAĞLANTI     MS ÜRETİM TÜKETİM  AKTARIM  GERİ BOŞYERBEK  ÖĞEBEK KİLİTBEK   BLOKE%  MAKSBLOKE
+P1     üretici  ->A           10     5885        0        0      0     0.00s     0.00s    0.114s    0.19%     2.36ms
+P2     üretici  ->A           10     5884        0        0      0     0.00s     0.00s    0.100s    0.17%     1.41ms
+P3     üretici  ->A           10     5885        0        0      0     0.00s     0.00s    0.091s    0.15%     1.35ms
+P4     üretici  ->A           10     5885        0        0      0     0.00s     0.00s    0.096s    0.16%     1.71ms
+P5     üretici  ->A           10     5885        0        0      0     0.00s     0.00s    0.097s    0.16%     1.29ms
+P6     üretici  ->A           10     5887        0        0      0     0.00s     0.00s    0.084s    0.14%     2.01ms
+P7     üretici  ->A           10     5884        0        0      0     0.00s     0.00s    0.107s    0.18%     1.37ms
+P8     üretici  ->A           10     5887        0        0      0     0.00s     0.00s    0.081s    0.13%     1.34ms
+P9     üretici  ->A           10     5884        0        0      0     0.00s     0.00s    0.094s    0.16%     1.30ms
+P10    üretici  ->A           10     5885        0        0      0     0.00s     0.00s    0.106s    0.18%     2.05ms
+C1     tüketici A->           10        0     5885        0      0     0.00s     0.03s    0.065s    0.16%     1.20ms
+C2     tüketici A->           10        0     5885        0      0     0.00s     0.04s    0.090s    0.22%     1.56ms
+C3     tüketici A->           10        0     5886        0      0     0.00s     0.03s    0.093s    0.20%     1.51ms
+C4     tüketici A->           10        0     5884        0      0     0.00s     0.04s    0.087s    0.20%     1.68ms
+C5     tüketici A->           10        0     5885        0      0     0.00s     0.04s    0.068s    0.18%     1.65ms
+C6     tüketici A->           10        0     5884        0      0     0.00s     0.04s    0.084s    0.20%     1.78ms
+C7     tüketici A->           10        0     5885        0      0     0.00s     0.03s    0.077s    0.18%     1.35ms
+C8     tüketici A->           10        0     5885        0      0     0.00s     0.04s    0.081s    0.19%     1.65ms
+C9     tüketici A->           10        0     5885        0      0     0.00s     0.04s    0.094s    0.22%     1.34ms
+C10    tüketici A->           10        0     5884        0      0     0.00s     0.04s    0.079s    0.20%     1.64ms
+
+--- 5) KİLİTLENME (DEADLOCK) ---
+Tespit edilen kilitlenme : 0
+Kilitlenme sıklığı       : 0.00 /dakika
+Kurtarma (kurban seçimi) : 0, geri alınan işlem: 0
+Döngüsüz kalıcı bloke    : 0
+Uzun süreli bloke uyarısı: 0 (>= 1 s)
+Dedektör taraması        : 589 (ortalama 3.4 µs/tarama)
+
+--- 6) TAMPONLAR VE KAYNAK ÇEKİŞMESİ ---
+TAMPON   KAP    EKLEME  ÇIKARMA    SON   MAKS   ORTDOL   DOLUBEK   BOŞBEK MAKSKİLİTB    MAKSYERB  MAKSÖĞEB
+A         20     58851     58848      3     10     2.87         0      2332           4           0           3
+(DOLUBEK/BOŞBEK: tampon dolu/boş bulunduğu için beklenen işlem sayısı;
+ MAKS*B: dedektör taramalarında aynı anda görülen en fazla bekleyen)
+
+--- 7) TUTARLILIK (THREAD GÜVENLİĞİ) KONTROLÜ ---
+BAŞARILI: A: ekleme 58851=58851, çıkarma 58848=58848, kalan 3, sem(dolu=3,boş=17) OK
+======================================================================
+Sonuç raporu : results/experiment2_metrics.txt
+İş parçacığı CSV: results/experiment2_threads.csv
+Özet satırı eklendi: results/summary.csv
+Ayrıntılı log: logs/experiment2.log (722462 satır)
