@@ -1,0 +1,5 @@
+Linux 6.6.87.2-microsoft-standard-WSL2
+gcc (GCC) 14.4.0
+mantıksal çekirdek: 28
+model name	: Intel(R) Core(TM) i7-14700HX
+Mon Dec 21 16:32:36 UTC 2026

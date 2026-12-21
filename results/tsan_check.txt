@@ -1,0 +1,8 @@
+== ThreadSanitizer (her biri 5 s) ==
+experiment1: çıkış=0 tsan_uyarısı=0 BAŞARILI kilitlenme=0
+experiment2: çıkış=0 tsan_uyarısı=0 BAŞARILI kilitlenme=0
+experiment3: çıkış=0 tsan_uyarısı=0 BAŞARILI kilitlenme=24
+experiment3_ordered: çıkış=0 tsan_uyarısı=0 BAŞARILI kilitlenme=0
+experiment4: çıkış=0 tsan_uyarısı=0 BAŞARILI kilitlenme=0
+experiment5: çıkış=0 tsan_uyarısı=0 BAŞARILI kilitlenme=0
+default: çıkış=0 tsan_uyarısı=0 BAŞARILI kilitlenme=0

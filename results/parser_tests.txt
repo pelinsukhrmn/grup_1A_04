@@ -1,0 +1,27 @@
+geçti    : bad_duplicate_buffer.conf reddedildi -> (tests/configs/bad_duplicate_buffer.conf): satır 2: A tamponu iki kez tanımlandı
+geçti    : bad_duplicate_link.conf reddedildi -> (tests/configs/bad_duplicate_link.conf): satır 4: P1 için bağlantı zaten tanımlandı (satır 3)
+geçti    : bad_missing_interval.conf reddedildi -> (tests/configs/bad_missing_interval.conf): satır 5: C2 için zamanlama satırı yok (örn. C2:10)
+geçti    : bad_missing_link.conf reddedildi -> (tests/configs/bad_missing_link.conf): satır 7: C2 için bağlantı satırı yok (örn. A>C1)
+geçti    : bad_mode.conf reddedildi -> (tests/configs/bad_mode.conf): satır 9: mode değeri safe, ordered veya nested olmalı ('fast')
+geçti    : bad_negative_size.conf reddedildi -> (tests/configs/bad_negative_size.conf): satır 1: A tamponunun boyutu pozitif tamsayı olmalı ('-3')
+geçti    : bad_no_time.conf reddedildi -> (tests/configs/bad_no_time.conf): çalışma süresi (t:SANIYE) tanımlanmamış
+geçti    : bad_non_numeric.conf reddedildi -> (tests/configs/bad_non_numeric.conf): satır 6: P1 için süre negatif olmayan bir tamsayı (ms) olmalı ('abc')
+geçti    : bad_producer_consumes.conf reddedildi -> (tests/configs/bad_producer_consumes.conf): satır 4: üretici (P2) bir tampondan tüketemez
+geçti    : bad_same_in_out.conf reddedildi -> (tests/configs/bad_same_in_out.conf): satır 4: C1 aynı tampondan tüketip aynı tampona üretemez
+geçti    : bad_syntax.conf reddedildi -> (tests/configs/bad_syntax.conf): satır 3: tanınmayan bağlantı biçimi (beklenen: P1>A, A>C1 veya B>C3>A)
+geçti    : bad_two_threads.conf reddedildi -> (tests/configs/bad_two_threads.conf): en az 3 iş parçacığı gerekir (bulunan: 2)
+geçti    : bad_undefined_buffer.conf reddedildi -> (tests/configs/bad_undefined_buffer.conf): satır 3: X tamponu tanımlanmamış
+geçti    : ok_stuck_no_cycle.conf kabul edildi
+geçti    : ok_whitespace_bom.conf kabul edildi
+geçti    : default.conf kabul edildi
+geçti    : experiment1.conf kabul edildi
+geçti    : experiment2.conf kabul edildi
+geçti    : experiment3.conf kabul edildi
+geçti    : experiment3_fastdetect.conf kabul edildi
+geçti    : experiment3_norecovery.conf kabul edildi
+geçti    : experiment3_ordered.conf kabul edildi
+geçti    : experiment4.conf kabul edildi
+geçti    : experiment5.conf kabul edildi
+geçti    : döngüsüz kalıcı bloke doğru sınıflandırıldı (kilitlenme sayılmadı)
+-----------------------------------------
+Toplam: 25 geçti, 0 başarısız
