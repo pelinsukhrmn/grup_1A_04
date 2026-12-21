@@ -1,0 +1,60 @@
+
+==================== DENEY SONUÇLARI: experiment3_norecovery ====================
+Yapılandırma        : config/experiment3_norecovery.conf
+Kilit modu          : nested, kurtarma kapalı
+Ölçülen süre        : 60.035 s (yapılandırılan 60 s)
+İş parçacıkları     : 4 üretici, 5 tüketici (+1 dedektör, +1 ana)
+
+--- 1) VERİM (THROUGHPUT) ---
+Üretilen öğe        : 8  (0.13 öğe/s)
+Tüketilen öğe       : 2  (0.03 öğe/s)  [tüm tampon çıkarmaları]
+  - son tüketim     : 1  (0.02 öğe/s)  [sistemden çıkan]
+  - aktarım         : 1  (0.02 öğe/s)  [işlenip başka tampona üretilen]
+Süre sonunda yerleştirilemeyen öğe: 0
+
+--- 2) ORTALAMA BEKLEME SÜRELERİ ---
+Üretici, boş yer (tampon dolu)  : 0.000 ms/işlem  | 0/8 işlemde bekledi (0.0%), bekleyenlerde ort. 0.000 ms
+Tüketici, öğe (tampon boş)      : 12004.795 ms/işlem  | 1/5 işlemde bekledi (20.0%), bekleyenlerde ort. 60023.973 ms
+Aktarıcı, çıkışta boş yer       : 0.000 ms/işlem  | 0/2 işlemde bekledi
+Mutex kilidi                    : 32008.5239 ms/işlem  | 9/15 alımda kilit meşguldü (60.00%)
+Öğenin tamponda bekleme süresi  : 60024.303 ms (ortalama, 2 öğe)
+
+--- 3) CPU KULLANIMI ---
+Proses CPU zamanı   : 0.682 s
+CPU kullanımı       : 1.14% (tek çekirdeğe göre), 0.041% (28 mantıksal çekirdeğin toplamına göre)
+
+--- 4) İŞ PARÇACIĞI BLOKE OLMA SÜRELERİ ---
+Ortalama bloke oranı: 99.98% (üreticiler 99.97%, tüketiciler 99.99%), en yüksek 100.00%
+Tek seferde en uzun bloke: 60023.973 ms
+ID     TÜR      BAĞLANTI     MS ÜRETİM TÜKETİM  AKTARIM  GERİ BOŞYERBEK  ÖĞEBEK KİLİTBEK   BLOKE%  MAKSBLOKE
+P1     üretici  ->A           10        2        0        0      0     0.00s     0.00s   60.014s   99.97% 60014.16ms
+P2     üretici  ->A           10        2        0        0      0     0.00s     0.00s   60.014s   99.97% 60014.20ms
+P3     üretici  ->B           10        2        0        0      0     0.00s     0.00s   60.014s   99.97% 60014.19ms
+P4     üretici  ->B           10        2        0        0      0     0.00s     0.00s   60.014s   99.97% 60014.17ms
+C1     aktarıcı A->B          10        0        0        0      0     0.00s     0.00s   60.014s   99.98% 60014.06ms
+C2     aktarıcı B->A          10        0        1        1      0     0.00s     0.00s   60.014s   99.98% 60014.04ms
+C3     tüketici A->           10        0        0        0      0     0.00s     0.00s   60.024s  100.00% 60023.97ms
+C4     tüketici B->           10        0        0        0      0     0.00s     0.00s   60.019s  100.00% 60018.94ms
+C5     tüketici A->           10        0        1        0      0     0.00s    60.02s    0.000s   99.98% 60023.97ms
+
+--- 5) KİLİTLENME (DEADLOCK) ---
+Tespit edilen kilitlenme : 1
+Kilitlenme sıklığı       : 1.00 /dakika
+İlk kilitlenme anı       : 0.202 s
+Ortalama tespit gecikmesi: 192.0 ms (en fazla 192.0 ms)
+Kilitli geçen süre       : 60.008 s (çalışmanın 100.0%'i)
+Kurtarma (kurban seçimi) : 0, geri alınan işlem: 0
+Döngüsüz kalıcı bloke    : 0
+Uzun süreli bloke uyarısı: 0 (>= 1 s)
+Dedektör taraması        : 587 (ortalama 11.5 µs/tarama)
+
+--- 6) TAMPONLAR VE KAYNAK ÇEKİŞMESİ ---
+TAMPON   KAP    EKLEME  ÇIKARMA    SON   MAKS   ORTDOL   DOLUBEK   BOŞBEK MAKSKİLİTB    MAKSYERB  MAKSÖĞEB
+A          5         5         1      4      5     2.00         0         1           4           0           1
+B          5         4         1      3      3     2.00         0         0           4           0           0
+(DOLUBEK/BOŞBEK: tampon dolu/boş bulunduğu için beklenen işlem sayısı;
+ MAKS*B: dedektör taramalarında aynı anda görülen en fazla bekleyen)
+
+--- 7) TUTARLILIK (THREAD GÜVENLİĞİ) KONTROLÜ ---
+BAŞARILI: A: ekleme 5=5, çıkarma 1=1, kalan 4, sem(dolu=4,boş=1) OK | B: ekleme 4=4, çıkarma 1=1, kalan 3, sem(dolu=3,boş=2) OK
+======================================================================

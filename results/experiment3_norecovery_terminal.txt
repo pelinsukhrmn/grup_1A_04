@@ -1,0 +1,137 @@
+---------------- YAPILANDIRMA ----------------
+Çalışma süresi : 60 s
+Kilit modu     : nested (kilitlenmeye açık!)
+Kurtarma       : kapalı
+Dedektör       : her 100 ms
+Tamponlar      : A[5] B[5]
+İş parçacıkları (4 üretici, 5 tüketici):
+  P1    üretici  -> A   her 10 ms
+  P2    üretici  -> A   her 10 ms
+  P3    üretici  -> B   her 10 ms
+  P4    üretici  -> B   her 10 ms
+  C1    tüketici A -> B işlem 10 ms (aktarıcı)
+  C2    tüketici B -> A işlem 10 ms (aktarıcı)
+  C3    tüketici A ->     işlem 10 ms
+  C4    tüketici B ->     işlem 10 ms
+  C5    tüketici A ->     işlem 10 ms
+----------------------------------------------
+[2026-12-21 16:37:37.689] [+   0.000s] [MAIN    ] [SISTEM  ] Başlatılıyor: config/experiment3_norecovery.conf, 60 s, log: logs/experiment3_norecovery.log
+[2026-12-21 16:37:37.689] [+   0.000s] [P1      ] [SISTEM  ] Üretici P1 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:37:37.689] [+   0.000s] [P2      ] [SISTEM  ] Üretici P2 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:37:37.689] [+   0.000s] [P3      ] [SISTEM  ] Üretici P3 başladı: B tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:37:37.689] [+   0.000s] [P4      ] [SISTEM  ] Üretici P4 başladı: B tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:37:37.689] [+   0.000s] [C1      ] [SISTEM  ] Tüketici C1 başladı: A -> B aktarır, işlem 10 ms, yol: nested
+[2026-12-21 16:37:37.689] [+   0.000s] [C2      ] [SISTEM  ] Tüketici C2 başladı: B -> A aktarır, işlem 10 ms, yol: nested
+[2026-12-21 16:37:37.689] [+   0.000s] [C3      ] [SISTEM  ] Tüketici C3 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:37:37.689] [+   0.000s] [C4      ] [SISTEM  ] Tüketici C4 başladı: B tüketir, işlem 10 ms
+[2026-12-21 16:37:37.689] [+   0.000s] [C5      ] [SISTEM  ] Tüketici C5 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:37:37.689] [+   0.001s] [DEDEKTOR] [DEADLOCK] Kilitlenme dedektörü başladı (bekleme grafiği analizi, periyot 100 ms)
+[2026-12-21 16:37:37.891] [+   0.202s] [DEDEKTOR] [DEADLOCK] !!! KİLİTLENME (DEADLOCK) TESPİT EDİLDİ #1  (t=0.202 s, tespit gecikmesi 192.0 ms)
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!! Döngüsel bekleme (kilit döngüsü): C1 -> C2 -> C1
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!!   C1: A kilidini TUTUYOR, B kilidini BEKLİYOR (sahibi C2), 0.19 s'dir
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!!   C2: B kilidini TUTUYOR, A kilidini BEKLİYOR (sahibi C1), 0.19 s'dir
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!! Kilitlenme nedeniyle bloke olan diğer iş parçacıkları (7): P1(A kilidi), P2(A kilidi), P3(B kilidi), P4(B kilidi), C3(A kilidi), C4(B kilidi), C5(A öğe)
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!! Bekleme grafiği kenarları: P1->C1 P2->C1 P3->C2 P4->C2 C1->C2 C2->C1 C3->C1 C4->C2 C5->P1 C5->P2 C5->C2
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!!   Kaynak A kilidi: sahibi C1, bekleyen 4 iş parçacığı (çekişme)
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!!   Kaynak B kilidi: sahibi C2, bekleyen 4 iş parçacığı (çekişme)
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!! Kurtarma kapalı (recovery:off): ilgili iş parçacıkları süre bitene kadar bloke kalacak
+[2026-12-21 16:37:42.706] [+   5.018s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:37:42.976] [+   5.287s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (5.3 s): 2 iş parçacığı döngüde
+[2026-12-21 16:37:47.724] [+  10.036s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:37:48.065] [+  10.376s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (10.4 s): 2 iş parçacığı döngüde
+[2026-12-21 16:37:52.693] [+  15.006s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:37:53.161] [+  15.474s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (15.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:37:57.717] [+  20.030s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:37:58.172] [+  20.485s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (20.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:02.689] [+  25.002s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:03.185] [+  25.498s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (25.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:07.713] [+  30.026s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:08.190] [+  30.503s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (30.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:12.689] [+  35.002s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:13.203] [+  35.516s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (35.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:17.715] [+  40.028s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:18.217] [+  40.530s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (40.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:22.687] [+  45.003s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:23.232] [+  45.548s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (45.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:27.710] [+  50.026s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:28.242] [+  50.558s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (50.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:32.731] [+  55.047s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:33.244] [+  55.560s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (55.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:37.699] [+  60.015s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:37.699] [+  60.015s] [MAIN    ] [SISTEM  ] Süre doldu, iş parçacıklarına durma sinyali veriliyor
+[2026-12-21 16:38:37.702] [+  60.018s] [DEDEKTOR] [DEADLOCK] Kilitlenme sona erdi (program sonlandı), süre 60007.7 ms
+[2026-12-21 16:38:37.702] [+  60.018s] [DEDEKTOR] [DEADLOCK] Kilitlenme dedektörü durdu (587 tarama)
+[2026-12-21 16:38:37.704] [+  60.019s] [C4      ] [SISTEM  ] Tüketici C4 sonlandı (0 öğe tüketildi)
+[2026-12-21 16:38:37.709] [+  60.024s] [C3      ] [SISTEM  ] Tüketici C3 sonlandı (0 öğe tüketildi)
+[2026-12-21 16:38:37.709] [+  60.024s] [C1      ] [SISTEM  ] Tüketici C1 sonlandı (0 öğe tüketildi)
+[2026-12-21 16:38:37.709] [+  60.025s] [C2      ] [SISTEM  ] Tüketici C2 sonlandı (1 öğe tüketildi)
+[2026-12-21 16:38:37.719] [+  60.035s] [P1      ] [SISTEM  ] Üretici P1 sonlandı (2 öğe üretildi)
+[2026-12-21 16:38:37.719] [+  60.035s] [P2      ] [SISTEM  ] Üretici P2 sonlandı (2 öğe üretildi)
+[2026-12-21 16:38:37.719] [+  60.035s] [P3      ] [SISTEM  ] Üretici P3 sonlandı (2 öğe üretildi)
+[2026-12-21 16:38:37.719] [+  60.035s] [C5      ] [SISTEM  ] Tüketici C5 sonlandı (1 öğe tüketildi)
+[2026-12-21 16:38:37.719] [+  60.035s] [P4      ] [SISTEM  ] Üretici P4 sonlandı (2 öğe üretildi)
+[2026-12-21 16:38:37.719] [+  60.035s] [MAIN    ] [SISTEM  ] Tüm iş parçacıkları sonlandı (9/9 join edildi)
+
+==================== DENEY SONUÇLARI: experiment3_norecovery ====================
+Yapılandırma        : config/experiment3_norecovery.conf
+Kilit modu          : nested, kurtarma kapalı
+Ölçülen süre        : 60.035 s (yapılandırılan 60 s)
+İş parçacıkları     : 4 üretici, 5 tüketici (+1 dedektör, +1 ana)
+
+--- 1) VERİM (THROUGHPUT) ---
+Üretilen öğe        : 8  (0.13 öğe/s)
+Tüketilen öğe       : 2  (0.03 öğe/s)  [tüm tampon çıkarmaları]
+  - son tüketim     : 1  (0.02 öğe/s)  [sistemden çıkan]
+  - aktarım         : 1  (0.02 öğe/s)  [işlenip başka tampona üretilen]
+Süre sonunda yerleştirilemeyen öğe: 0
+
+--- 2) ORTALAMA BEKLEME SÜRELERİ ---
+Üretici, boş yer (tampon dolu)  : 0.000 ms/işlem  | 0/8 işlemde bekledi (0.0%), bekleyenlerde ort. 0.000 ms
+Tüketici, öğe (tampon boş)      : 12004.795 ms/işlem  | 1/5 işlemde bekledi (20.0%), bekleyenlerde ort. 60023.973 ms
+Aktarıcı, çıkışta boş yer       : 0.000 ms/işlem  | 0/2 işlemde bekledi
+Mutex kilidi                    : 32008.5239 ms/işlem  | 9/15 alımda kilit meşguldü (60.00%)
+Öğenin tamponda bekleme süresi  : 60024.303 ms (ortalama, 2 öğe)
+
+--- 3) CPU KULLANIMI ---
+Proses CPU zamanı   : 0.682 s
+CPU kullanımı       : 1.14% (tek çekirdeğe göre), 0.041% (28 mantıksal çekirdeğin toplamına göre)
+
+--- 4) İŞ PARÇACIĞI BLOKE OLMA SÜRELERİ ---
+Ortalama bloke oranı: 99.98% (üreticiler 99.97%, tüketiciler 99.99%), en yüksek 100.00%
+Tek seferde en uzun bloke: 60023.973 ms
+ID     TÜR      BAĞLANTI     MS ÜRETİM TÜKETİM  AKTARIM  GERİ BOŞYERBEK  ÖĞEBEK KİLİTBEK   BLOKE%  MAKSBLOKE
+P1     üretici  ->A           10        2        0        0      0     0.00s     0.00s   60.014s   99.97% 60014.16ms
+P2     üretici  ->A           10        2        0        0      0     0.00s     0.00s   60.014s   99.97% 60014.20ms
+P3     üretici  ->B           10        2        0        0      0     0.00s     0.00s   60.014s   99.97% 60014.19ms
+P4     üretici  ->B           10        2        0        0      0     0.00s     0.00s   60.014s   99.97% 60014.17ms
+C1     aktarıcı A->B          10        0        0        0      0     0.00s     0.00s   60.014s   99.98% 60014.06ms
+C2     aktarıcı B->A          10        0        1        1      0     0.00s     0.00s   60.014s   99.98% 60014.04ms
+C3     tüketici A->           10        0        0        0      0     0.00s     0.00s   60.024s  100.00% 60023.97ms
+C4     tüketici B->           10        0        0        0      0     0.00s     0.00s   60.019s  100.00% 60018.94ms
+C5     tüketici A->           10        0        1        0      0     0.00s    60.02s    0.000s   99.98% 60023.97ms
+
+--- 5) KİLİTLENME (DEADLOCK) ---
+Tespit edilen kilitlenme : 1
+Kilitlenme sıklığı       : 1.00 /dakika
+İlk kilitlenme anı       : 0.202 s
+Ortalama tespit gecikmesi: 192.0 ms (en fazla 192.0 ms)
+Kilitli geçen süre       : 60.008 s (çalışmanın 100.0%'i)
+Kurtarma (kurban seçimi) : 0, geri alınan işlem: 0
+Döngüsüz kalıcı bloke    : 0
+Uzun süreli bloke uyarısı: 0 (>= 1 s)
+Dedektör taraması        : 587 (ortalama 11.5 µs/tarama)
+
+--- 6) TAMPONLAR VE KAYNAK ÇEKİŞMESİ ---
+TAMPON   KAP    EKLEME  ÇIKARMA    SON   MAKS   ORTDOL   DOLUBEK   BOŞBEK MAKSKİLİTB    MAKSYERB  MAKSÖĞEB
+A          5         5         1      4      5     2.00         0         1           4           0           1
+B          5         4         1      3      3     2.00         0         0           4           0           0
+(DOLUBEK/BOŞBEK: tampon dolu/boş bulunduğu için beklenen işlem sayısı;
+ MAKS*B: dedektör taramalarında aynı anda görülen en fazla bekleyen)
+
+--- 7) TUTARLILIK (THREAD GÜVENLİĞİ) KONTROLÜ ---
+BAŞARILI: A: ekleme 5=5, çıkarma 1=1, kalan 4, sem(dolu=4,boş=1) OK | B: ekleme 4=4, çıkarma 1=1, kalan 3, sem(dolu=3,boş=2) OK
+======================================================================
+Sonuç raporu : results/experiment3_norecovery_metrics.txt
+İş parçacığı CSV: results/experiment3_norecovery_threads.csv
+Özet satırı eklendi: results/summary.csv
+Ayrıntılı log: logs/experiment3_norecovery.log (257 satır)
