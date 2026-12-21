@@ -2,7 +2,7 @@
 
 Sakarya Üniversitesi Bilgisayar Mühendisliği, 2026–2027 Güz İşletim Sistemleri dönem projesi.
 
-## Grup Üyeleri
+## Grup: grup_1A_04
 
 | Ad Soyad | Öğrenci Numarası |
 |---|---|
@@ -234,7 +234,7 @@ süreleri (toplam ve çalışma süresine oranı), kilitlenme sayısı ve sıkl�
 ## Dizin yapısı
 
 ```
-grup_projesi/
+grup_1A_04/
 ├── Makefile
 ├── README.md
 ├── config/          yapılandırma dosyaları
