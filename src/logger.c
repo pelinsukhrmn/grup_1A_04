@@ -1,13 +1,7 @@
 /*
- * logger.c - İş parçacığı güvenli loglama
- *
- * NEDEN AYRI BİR MUTEX?
- * Birden fazla iş parçacığı aynı anda fprintf çağırırsa satırlar birbirine
- * karışabilir. Bu yüzden logger kendi mutex'ine (g_log_mutex) sahiptir.
- * Bu mutex bir "yaprak kilit"tir: onu tutarken başka hiçbir kilit alınmaz.
- * Böylece logger hiçbir zaman bir kilitlenme döngüsünün parçası olamaz.
- * (Tampon kilidini tutan bir iş parçacığı log yazabilir: sıra her zaman
- *  tampon kilidi -> log kilidi şeklindedir, tersi asla olmaz.)
+ * logger.c - thread-safe loglama
+ * Logger'ın kendi mutex'i var ve onu tutarken başka kilit almıyoruz. Sıra hep
+ * tampon kilidi -> log kilidi, o yüzden logger bir kilitlenmeye karışamaz.
  */
 #include "logger.h"
 #include "common/utils.h"
@@ -23,8 +17,7 @@ static log_level_t g_console_level = LOG_INFO;
 static log_level_t g_file_level = LOG_SYNC;
 static unsigned long long g_lines = 0;
 
-/* Dosya çıktısı için büyük bir tampon: her satırda diske yazmak yerine
- * 1 MB biriktirip yazmak, log maliyetinin ölçümleri bozmasını azaltır. */
+/* 1 MB tampon, her satırda diske yazınca ölçümler bozuluyordu */
 static char *g_file_buf = NULL;
 
 static const char *cat_name(log_cat_t c)
@@ -70,8 +63,7 @@ void log_msg(log_level_t level, log_cat_t cat, const char *who, const char *fmt,
     if (!to_console && !to_file)
         return;
 
-    /* Mesaj gövdesi kilit DIŞINDA biçimlendirilir: kritik bölgeyi kısa
-     * tutmak, diğer iş parçacıklarının log kilidinde bekleme süresini azaltır. */
+    /* biçimlendirmeyi kilit dışında yapıyoruz, kritik bölge kısa kalsın */
     char body[768];
     va_list ap;
     va_start(ap, fmt);
@@ -88,12 +80,9 @@ void log_msg(log_level_t level, log_cat_t cat, const char *who, const char *fmt,
     else if (level == LOG_WARN)
         prefix = "UYARI: ";
 
-    /* ---- KRİTİK BÖLGE BAŞI: ortak FILE* nesnelerine erişim ---- */
     pthread_mutex_lock(&g_log_mutex);
     if (to_console) {
-        /* Tüm terminal çıktısı tek akışa (stdout) yazılır: stdout ve stderr
-         * aynı dosyaya yönlendirildiğinde farklı tamponlama yüzünden
-         * satırların birbirine karışması böylece önlenir. */
+        /* hepsi stdout'a, stderr'e de yazınca yönlendirmede satırlar karışıyordu */
         fprintf(stdout, "[%s] [+%8.3fs] [%-8s] [%-8s] %s%s\n",
                 wall, rel, who, cat_name(cat), prefix, body);
         if (level >= LOG_WARN)
@@ -104,7 +93,6 @@ void log_msg(log_level_t level, log_cat_t cat, const char *who, const char *fmt,
                 wall, rel, who, cat_name(cat), prefix, body);
     g_lines++;
     pthread_mutex_unlock(&g_log_mutex);
-    /* ---- KRİTİK BÖLGE SONU ---- */
 }
 
 unsigned long long log_line_count(void)

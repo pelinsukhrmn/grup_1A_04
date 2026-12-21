@@ -1,15 +1,6 @@
 /*
- * main.c - Üretici-Tüketici Sistemi ve Kilitlenme Analizörü
- *
- * Program akışı:
- *   1) Komut satırını ve yapılandırma dosyasını oku, doğrula.
- *   2) Logger'ı, tamponları ve kilitlenme dedektörü defterini hazırla.
- *   3) Her üretici/tüketici için bir POSIX iş parçacığı (pthread) oluştur.
- *   4) Dedektör iş parçacığını başlat.
- *   5) Ana iş parçacığı t saniye boyunca bekler, periyodik durum satırı basar.
- *   6) Süre dolunca durdurma bayrağını kaldır, dedektörü durdur, tüm iş
- *      parçacıklarını pthread_join ile bekle (temiz sonlandırma).
- *   7) Tutarlılık kontrolü yap, metrikleri hesapla, sonuçları dosyaya yaz.
+ * main.c - config'i okur, thread'leri ve dedektörü başlatır, t saniye bekler,
+ * sonra hepsini join edip metrikleri yazar.
  *
  * Kullanım: ./producer_consumer <yapilandirma.conf> [-q|-v] [-l log] [-o dizin] [-n ad] [--check]
  */
@@ -28,11 +19,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Uygulama durumu büyük olduğu için yığın (stack) yerine statik bellekte tutulur. */
+/* stack'e sığmayacak kadar büyük */
 static app_t g_app;
 
-/* Ctrl+C ile erken durdurma. Sinyal işleyicide yalnızca sig_atomic_t
- * yazmak güvenlidir; asıl durdurma ana döngüde yapılır. */
+/* handler'da sadece bayrak set ediyoruz, durdurma ana döngüde */
 static volatile sig_atomic_t g_sigint = 0;
 static void on_sigint(int sig)
 {
@@ -54,9 +44,8 @@ static void usage(const char *prog)
             prog);
 }
 
-/* Çalışma sonunda tampon sayaçlarının birbiriyle tutarlı olduğunu denetler.
- * Bir yarış durumu (race condition) olsaydı, örneğin iki üretici aynı yere
- * yazsaydı ya da sayaç kaybolsaydı, bu eşitlikler bozulurdu. */
+/* race olsaydı (iki üretici aynı yere yazsa, bir sayaç kaybolsa) bu
+ * eşitliklerden biri tutmazdı */
 static void consistency_check(app_t *app)
 {
     app->consistency_ok = 1;
@@ -99,7 +88,7 @@ int main(int argc, char **argv)
     const char *out_dir = "results";
     const char *run_name = NULL;
     log_level_t console_level = LOG_INFO;
-    log_level_t file_level = LOG_SYNC;   /* varsayılan: dosyaya her şey */
+    log_level_t file_level = LOG_SYNC;
     int check_only = 0;
 
     for (int i = 1; i < argc; i++) {
@@ -110,8 +99,7 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "-l") == 0 && i + 1 < argc)
             log_path = argv[++i];
         else if (strcmp(argv[i], "-L") == 0 && i + 1 < argc) {
-            /* Dosya log seviyesi: loglamanın ölçümler üzerindeki etkisini
-             * ölçebilmek için ayarlanabilir */
+            /* logun ölçümlere etkisine bakmak için eklendi (deney 2 logsuz) */
             const char *lv = argv[++i];
             if (strcmp(lv, "sync") == 0) file_level = LOG_SYNC;
             else if (strcmp(lv, "info") == 0) file_level = LOG_INFO;
@@ -147,7 +135,6 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    /* ---- 1) Yapılandırma ---- */
     app_t *app = &g_app;
     char err[512];
     if (config_load(conf_path, &app->cfg, err, sizeof err) != 0) {
@@ -165,7 +152,6 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    /* ---- 2) Logger, tamponlar, dedektör ---- */
     char default_log[512];
     if (!log_path) {
         ensure_dir("logs");
@@ -212,7 +198,6 @@ int main(int argc, char **argv)
     log_msg(LOG_NOTE, CAT_SYSTEM, "MAIN", "Başlatılıyor: %s, %d s, log: %s", conf_path,
             app->cfg.duration_s, log_path);
 
-    /* ---- 3) İş parçacıklarını oluştur ---- */
     double cpu0 = process_cpu_s();
     int64_t t0 = now_ns();
     int created = 0;
@@ -228,11 +213,9 @@ int main(int argc, char **argv)
         created++;
     }
 
-    /* ---- 4) Dedektör ---- */
     if (dd_start() != 0)
         log_msg(LOG_ALERT, CAT_SYSTEM, "MAIN", "Dedektör iş parçacığı başlatılamadı");
 
-    /* ---- 5) Çalışma süresi boyunca bekle ---- */
     int64_t end = t0 + (int64_t)app->cfg.duration_s * 1000000000LL;
     int64_t next_status = t0 + 5000000000LL;
     while (!atomic_load(&app->stop) && now_ns() < end && !g_sigint) {
@@ -253,11 +236,9 @@ int main(int argc, char **argv)
     if (g_sigint)
         log_msg(LOG_WARN, CAT_SYSTEM, "MAIN", "Ctrl+C alındı, erken sonlandırılıyor");
 
-    /* ---- 6) Temiz sonlandırma ---- */
     log_msg(LOG_NOTE, CAT_SYSTEM, "MAIN", "Süre doldu, iş parçacıklarına durma sinyali veriliyor");
     atomic_store(&app->stop, 1);
-    /* Dedektör önce durdurulur: sonlanan iş parçacıklarını yanlışlıkla
-     * "bloke" olarak raporlamasın. */
+    /* dedektörü önce durdur, yoksa kapanan thread'leri bloke diye raporluyor */
     dd_stop();
     for (int i = 0; i < created; i++)
         pthread_join(app->workers[i].thread, NULL);
@@ -267,7 +248,6 @@ int main(int argc, char **argv)
     log_msg(LOG_NOTE, CAT_SYSTEM, "MAIN", "Tüm iş parçacıkları sonlandı (%d/%d join edildi)", created,
             app->n_workers);
 
-    /* ---- 7) Tutarlılık ve sonuçlar ---- */
     consistency_check(app);
 
     char path[700];

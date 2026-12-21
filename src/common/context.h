@@ -1,10 +1,5 @@
 /*
- * context.h - Uygulama genel durumu ve iş parçacığı bağlamı
- *
- * Tüm modüllerin ortak kullandığı iki yapı burada tanımlanır:
- *   worker_t : bir üretici ya da tüketici iş parçacığının kimliği, bağlantıları
- *              ve kendi istatistikleri
- *   app_t    : yapılandırma, tamponlar, iş parçacıkları ve durdurma bayrağı
+ * context.h - worker_t (tek thread) ve app_t (tüm program durumu)
  */
 #ifndef CONTEXT_H
 #define CONTEXT_H
@@ -17,20 +12,20 @@
 #include "../buffer.h"
 #include "../metrics.h"
 
-/* Senkronizasyon fonksiyonlarının ortak dönüş kodları */
+/* sync_* dönüş kodları */
 #define SYNC_OK     0
-#define SYNC_STOP  -1   /* çalışma süresi doldu, iş parçacığı çıkmalı */
-#define SYNC_ABORT -2   /* kilitlenme kurtarması: işlem geri alınmalı */
+#define SYNC_STOP  -1   /* süre bitti, çık */
+#define SYNC_ABORT -2   /* kurban seçildik, geri al */
 
 typedef struct worker {
-    int idx;                    /* registry ve dizilerdeki sıra numarası */
-    char id[MAX_NAME];          /* "P1", "C3" */
+    int idx;
+    char id[MAX_NAME];
     thread_kind_t kind;
-    int in_buf;                 /* tüketici girişi (-1: yok) */
-    int out_buf;                /* üretici / aktarıcı çıkışı (-1: yok) */
-    int interval_ms;            /* üretim aralığı / işlem süresi */
+    int in_buf;                 /* -1: yok */
+    int out_buf;
+    int interval_ms;
     pthread_t thread;
-    uint32_t rng;               /* iş parçacığına özel rastgele sayı durumu */
+    uint32_t rng;
     struct app *app;
     thread_stats_t st;          /* yalnızca bu iş parçacığı yazar */
 } worker_t;
@@ -38,24 +33,22 @@ typedef struct worker {
 typedef struct app {
     config_t cfg;
     char config_path[512];
-    char run_name[128];         /* sonuç dosyalarının adı (örn. experiment1) */
+    char run_name[128];         /* experiment1 gibi */
     buffer_t buffers[MAX_BUFFERS];
     worker_t workers[MAX_THREADS];
     int n_workers;
 
-    /* Durdurma bayrağı: ana iş parçacığı süre dolunca 1 yapar.
-     * Atomik tanımlanır çünkü tüm iş parçacıkları kilit almadan okur. */
+    /* herkes kilitsiz okuyor, o yüzden atomik */
     atomic_int stop;
 
-    /* Canlı durum satırı için atomik sayaçlar (ana iş parçacığı okur) */
+    /* 5 sn'lik durum satırı için */
     atomic_ullong live_produced;
     atomic_ullong live_consumed;
 
-    /* Sonuç ölçümleri (ana iş parçacığı doldurur) */
-    double wall_s;              /* gerçek çalışma süresi */
-    double cpu_s;               /* proses CPU zamanı */
+    double wall_s;
+    double cpu_s;
     int n_cpus;
-    int consistency_ok;         /* tampon sayaçları tutarlı mı */
+    int consistency_ok;
     char consistency_msg[512];
 } app_t;
 

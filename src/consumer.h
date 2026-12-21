@@ -1,20 +1,8 @@
 /*
- * consumer.h - Tüketici iş parçacığı
- *
- * Tüketici bağlı olduğu tampondan (A>Cx) bir öğe alır ve hesaplamayı
- * simüle etmek için yapılandırmadaki süre (Cx:ms) kadar bekler. Tampon
- * boşsa öğe gelene kadar bekler.
- *
- * Çıkış tamponu tanımlıysa (B>Cx>A) tüketici aynı zamanda bir AKTARICIDIR:
- * aldığı değeri işler ve çıkış tamponuna ekler.
- *
- * Aktarım, yapılandırmadaki kilit moduna göre üç şekilde yapılır:
- *   safe    : giriş tamponundan al (kilit al/bırak) -> işle -> çıkışa ekle
- *             (kilit al/bırak). Aynı anda tek kilit tutulur: kilitlenme yok.
- *   ordered : iki kilit birlikte tutulur, ama her zaman tampon sırasına göre
- *             (örn. önce A, sonra B). Döngüsel bekleme oluşamaz.
- *   nested  : önce GİRİŞ, sonra ÇIKIŞ kilidi alınır. A>C1>B ile B>C2>A
- *             birlikte çalışırsa kilitler zıt sırada alınır -> kilitlenme.
+ * consumer.h - tüketici
+ * Tampondan alıp Cx:ms kadar "işliyor". B>Cx>A gibi çıkışı varsa aktarıcı olur.
+ * safe modda aynı anda tek kilit tutulur, ordered'da iki kilit tampon sırasıyla,
+ * nested'da önce giriş sonra çıkış alınır; A>C1>B ile B>C2>A birlikteyse kilitlenir.
  */
 #ifndef CONSUMER_H
 #define CONSUMER_H

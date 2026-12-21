@@ -1,5 +1,5 @@
 /*
- * consumer.c - Tüketici (ve aktarıcı tüketici) iş parçacığı gerçekleştirimi
+ * consumer.c - tüketici ve aktarıcı thread
  */
 #include "consumer.h"
 #include "buffer.h"
@@ -9,19 +9,17 @@
 #include "common/context.h"
 #include "common/utils.h"
 
-/* Aktarıcı tüketicinin veriyi "işlemesi": basit, deterministik bir dönüşüm. */
+/* aktarıcının "işlemesi", içeriği önemli değil */
 static int process_value(int v)
 {
     return (v * 2 + 1) % 100000;
 }
 
-/* ------------------------------------------------------------------ */
-/* GÜVENLİ YOL: aynı anda en fazla bir tampon kilidi                    */
-/* ------------------------------------------------------------------ */
+/* safe: aynı anda en fazla bir kilit */
 static int consume_safe(worker_t *w, buffer_t *in, buffer_t *out)
 {
     item_t it;
-    int r = buffer_remove(w, in, &it);     /* tampon boşsa burada bekler */
+    int r = buffer_remove(w, in, &it);
     if (r != SYNC_OK)
         return r;
     w->st.consumed++;
@@ -29,15 +27,14 @@ static int consume_safe(worker_t *w, buffer_t *in, buffer_t *out)
     log_msg(LOG_INFO, CAT_CONSUME, w->id, "%s, %d değerini tüketti (%s tamponundan)", w->id, it.value,
             in->name);
 
-    /* Hesaplamayı simüle et: işlem süresi kadar uyu. Bu sırada HİÇBİR kilit
-     * tutulmaz; diğer iş parçacıkları tampona serbestçe erişebilir. */
+    /* burada hiç kilit tutmuyoruz */
     sync_sleep(w, w->interval_ms);
 
     if (out) {
         int old = it.value;
         it.value = process_value(it.value);
         it.hops++;
-        r = buffer_insert(w, out, &it);    /* çıkış doluysa burada bekler */
+        r = buffer_insert(w, out, &it);
         if (r != SYNC_OK) {
             w->st.lost_at_stop++;
             return r;
@@ -49,24 +46,11 @@ static int consume_safe(worker_t *w, buffer_t *in, buffer_t *out)
     return SYNC_OK;
 }
 
-/* ------------------------------------------------------------------ */
-/* İÇ İÇE KİLİTLİ YOL (ordered / nested)                               */
-/* ------------------------------------------------------------------ */
-/*
- * Adımlar:
- *   1) Girişte bir öğe ve çıkışta bir boş yer AYIR (semaforlar). Bu aşamada
- *      hiçbir mutex tutulmaz.
- *   2) Birinci kilidi al. İşlem süresini bu kilidi tutarken harca
- *      ("kritik bölgede uzun iş" - kötü ama gerçekçi bir desen; deney 3'te
- *      kilitlenme penceresini genişletir).
- *   3) İkinci kilidi al  <-- nested modda A->B ve B->A aktarıcıları burada
- *      birbirinin tuttuğu kilidi bekler: DÖNGÜSEL BEKLEME.
- *   4) Öğeyi taşı, kilitleri ters sırada bırak, semaforlara sinyal ver.
- *
- * Kurtarma (recovery) isteği gelirse 3. adımdaki bekleme SYNC_ABORT ile
- * biter: tutulan kilit bırakılır, ayrılan öğe ve yer iade edilir. Hiçbir
- * veri değiştirilmediği için geri alma (rollback) güvenlidir.
- */
+/* ordered / nested: iki kilit birlikte tutuluyor.
+ * Semaforlar kilitsiz ayrılıyor, sonra ilk kilit alınıp işlem süresi kilit
+ * tutulurken harcanıyor (deney 3'te kilitlenme penceresini bilerek açıyor).
+ * Nested'da A->B ve B->A aktarıcıları ikinci kilitte birbirini bekliyor.
+ * Abort gelirse henüz veriye dokunmadığımız için geri almak güvenli. */
 static int consume_nested(worker_t *w, buffer_t *in, buffer_t *out, int ordered)
 {
     int r = sync_wait_item(w, in);
@@ -80,7 +64,7 @@ static int consume_nested(worker_t *w, buffer_t *in, buffer_t *out, int ordered)
 
     buffer_t *first = in, *second = out;
     if (ordered && out->idx < in->idx) {
-        /* Global sıra: her zaman küçük numaralı tamponun kilidi önce */
+        /* küçük numaralı tampon her zaman önce */
         first = out;
         second = in;
     }
@@ -92,19 +76,17 @@ static int consume_nested(worker_t *w, buffer_t *in, buffer_t *out, int ordered)
         return r;
     }
 
-    /* İşlem süresi: birinci kilit tutulurken */
     sync_sleep(w, w->interval_ms);
 
     r = sync_lock(w, second, 1);
     if (r != SYNC_OK) {
-        /* GERİ ALMA: tutulan kilidi bırak, ayrılan kaynakları iade et */
+        /* geri al: kilidi bırak, öğeyi ve yeri iade et */
         sync_unlock(w, first);
         sync_post_item(w, in);
         sync_post_slot(w, out);
         return r;
     }
 
-    /* Her iki kilit de tutuluyor: öğeyi atomik olarak taşı */
     item_t it;
     buffer_take_locked(in, &it);
     w->st.item_age_ns += now_ns() - it.t_insert_ns;
@@ -120,7 +102,6 @@ static int consume_nested(worker_t *w, buffer_t *in, buffer_t *out, int ordered)
             "%s, %d değerini %s tamponundan tüketti, işleyip %d olarak %s tamponuna üretti (iki kilit tutularak)",
             w->id, old, in->name, it.value, out->name);
 
-    /* Kilitler alınış sırasının TERSİNDE bırakılır */
     sync_unlock(w, second);
     sync_unlock(w, first);
     sync_post_slot(w, in);
@@ -157,10 +138,8 @@ void *consumer_thread(void *arg)
         if (r == SYNC_STOP)
             break;
         if (r == SYNC_ABORT) {
-            /* Kurban seçildik: işlem geri alındı. Aynı kilitlenmeye hemen
-             * yeniden girmemek için rastgele bir süre geri çekil (backoff).
-             * Rastgelelik, iki iş parçacığının sürekli aynı anda yeniden
-             * denemesini (livelock) önler. */
+            /* sabit süre beklersek iki thread hep aynı anda tekrar deneyip
+             * yine kilitleniyor, o yüzden rastgele backoff */
             w->st.aborted++;
             int backoff = 1 + (int)(rng_next(&w->rng) % (unsigned)(2 * w->interval_ms + 10));
             log_msg(LOG_WARN, CAT_DEADLOCK, w->id,

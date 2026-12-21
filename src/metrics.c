@@ -1,8 +1,6 @@
 /*
- * metrics.c - Performans metriklerinin hesaplanması ve raporlanması
- *
- * Bu fonksiyonlar yalnızca tüm iş parçacıkları sonlandıktan (pthread_join)
- * ve dedektör durduktan sonra çağrılır; bu yüzden hiçbir kilit gerekmez.
+ * metrics.c - metriklerin hesaplanması ve yazılması
+ * Hepsi join'den sonra çağrılıyor, kilit yok.
  */
 #include "metrics.h"
 #include "deadlock_detector.h"
@@ -12,7 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Toplanmış (aggregate) değerler */
+/* tüm thread'lerin toplamı */
 typedef struct {
     uint64_t produced, consumed, forwarded, sink_consumed, aborted, lost;
     uint64_t p_slot_ops, p_slot_waits; int64_t p_slot_ns;   /* üreticiler: boş yer */

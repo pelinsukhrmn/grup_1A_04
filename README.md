@@ -10,40 +10,30 @@ Sakarya Üniversitesi Bilgisayar Mühendisliği, 2026–2027 Güz İşletim Sist
 | Ahmet Faruk İkiz | B241210040 |
 | Nursima Oner | B241210052 |
 
-Program, yapılandırma dosyasında tanımlanan üretici (P) ve tüketici (C) iş parçacıklarını
-POSIX Threads ile çalıştırır. İş parçacıkları sınırlı tamponlar (A, B, ...) üzerinden veri
-alışverişi yapar. Mutex ve sayan semaforlarla senkronize edilen sistem, çalışırken bir
-kilitlenme (deadlock) dedektörü tarafından izlenir. Süre dolunca performans metrikleri raporlanır.
+Program, config dosyasında tanımlanan üretici (P) ve tüketici (C) iş parçacıklarını POSIX
+Threads ile çalıştırıyor. Thread'ler sınırlı tamponlar (A, B, ...) üzerinden veri alıp
+veriyor, tamponlar mutex ve sayan semaforlarla korunuyor. Çalışma boyunca ayrı bir thread
+kilitlenme (deadlock) arıyor, süre bitince de performans metrikleri yazdırılıyor.
 
 ## Gereksinimler
 
-- Linux (geliştirme ve deneyler: Debian tabanlı `gcc:14` konteyneri, glibc, çekirdek 6.6)
-- `gcc` (C11) ve `make`
-- POSIX Threads (`-pthread`), POSIX semaforları (`semaphore.h`)
-
-> **Platform notu:** macOS isimsiz POSIX semaforlarını (`sem_init`) ve `sem_timedwait`
-> fonksiyonunu desteklemediği için program macOS'ta çalışmaz. Windows'ta MinGW-w64
-> (winpthreads) ile derlenir ve çalışır, ancak Windows'un varsayılan zamanlayıcı
-> çözünürlüğü (~15,6 ms) 10 ms'lik deney aralıklarını bozar. Deney sonuçları Linux'ta alınmıştır.
+Linux üzerinde `gcc` (C11), `make` ve POSIX Threads yeterli. Deneyleri Debian tabanlı
+`gcc:14` konteynerinde (glibc, çekirdek 6.6) çalıştırdık. macOS `sem_init`'i desteklemediği
+için orada çalışmıyor. Windows'ta MinGW ile derleniyor ama zamanlayıcı yüzünden 10 ms'lik
+aralıklar tutmuyor.
 
 ## Derleme ve çalıştırma
 
 ```sh
 make                                      # ./producer_consumer oluşturur
-./producer_consumer config/default.conf   # belgedeki örnek yapılandırma (20 s)
-make clean                                # derleme çıktılarını siler
+./producer_consumer config/default.conf   # ödevdeki örnek config (20 s)
+make clean
 ```
 
-Diğer hedefler:
-
-| Komut | Açıklama |
-|---|---|
-| `make run CONFIG=config/experiment1.conf` | Verilen yapılandırmayla çalıştırır |
-| `make experiments` | Beş deneyi sırayla çalıştırır (~5 dk), sonuçlar `results/` altında |
-| `make extra` | Beş deney + ek karşılaştırmalar (kurtarmasız, ordered, hızlı dedektör, logsuz) |
-| `make test` | Yapılandırma ayrıştırıcısı ve dedektör testleri |
-
-### Komut satırı seçenekleri
+`make run CONFIG=config/experiment1.conf` istenen config ile çalıştırır. `make experiments`
+beş deneyi sırayla çalıştırıp sonuçları `results/` altına yazar (yaklaşık 5 dk sürüyor),
+`make extra` bunlara ek karşılaştırmaları da ekler. `make test` ayrıştırıcı ve dedektör
+testlerini çalıştırır.
 
 ```
 ./producer_consumer <yapilandirma.conf> [-q|-v] [-l log] [-L seviye] [-o dizin] [-n ad] [--check]
@@ -52,18 +42,17 @@ Diğer hedefler:
   -l DOSYA    ayrıntılı log dosyası (varsayılan: logs/<ad>.log)
   -L SEVİYE   dosyaya yazılacak en düşük seviye: sync (varsayılan), info, note, off
   -o DİZİN    sonuç dizini (varsayılan: results)
-  -n AD       sonuç dosyalarının adı (varsayılan: yapılandırma dosyasının adı)
-  --check     yalnızca yapılandırmayı doğrula ve çık
+  -n AD       sonuç dosyalarının adı (varsayılan: config dosyasının adı)
+  --check     yalnızca config'i doğrula ve çık
 ```
 
-Varsayılan durumda terminale üretim, tüketim ve tampon dolu/boş olayları basılır. Kilit ve
-semafor olayları (ör. `P1, A kilidini aldı` / `P1, A kilidini bıraktı`) her zaman log
-dosyasına yazılır; `-v` ile terminalde de görünür. Yüksek yükte saniyede on binlerce
-kilit olayı oluştuğundan bu ayrım terminal çıktısının okunabilir kalması için yapılmıştır.
+Terminale normalde üretim, tüketim ve tampon dolu/boş olayları basılıyor. `P1, A kilidini
+aldı` gibi kilit ve semafor satırları her zaman log dosyasına gidiyor, terminalde görmek
+için `-v` gerekiyor. Yüksek yükte saniyede on binlerce kilit olayı çıktığı için böyle ayırdık.
 
-## Yapılandırma dosyası
+## Config dosyası
 
-Proje belgesindeki biçim birebir desteklenir (`config/default.conf` belgedeki örneğin aynısıdır):
+Ödevdeki biçim aynen destekleniyor (`config/default.conf` ödevdeki örnekle aynı):
 
 ```
 A[22]        // A tamponunun kapasitesi
@@ -76,91 +65,79 @@ P1:2         // P1 her 2 ms'de bir üretir
 C1:2         // C1 her tüketimden sonra 2 ms işlem süresi harcar
 ```
 
-`//` ve `#` sonrası yorumdur. Satırlar herhangi bir sırada olabilir, boşluklar yok sayılır.
-Ayrıştırıcı şu hataları satır numarasıyla raporlar: tanımsız tampon, pozitif olmayan
-boyut, eksik `t`, 3'ten az iş parçacığı, bağlantısı ya da zamanlaması eksik iş parçacığı,
-yinelenen tanım, üreticinin tüketici konumunda kullanılması, aynı tampondan okuyup aynı
-tampona yazan tüketici, sayısal olmayan değerler, tanınmayan satırlar.
+`//` ve `#` sonrası yorum sayılıyor, satırların sırası ve boşluklar önemli değil. Tanımsız
+tampon, eksik `t`, 3'ten az thread, süresi ya da bağlantısı eksik thread, yinelenen tanım,
+sayı olmayan değer gibi hatalarda program satır numarasıyla birlikte hata veriyor.
 
-**İsteğe bağlı ek anahtarlar** (belgede yoktur, yazılmazsa varsayılanlar geçerlidir):
-
-| Anahtar | Değerler | Anlamı |
-|---|---|---|
-| `mode:` | `safe` (varsayılan), `ordered`, `nested` | Aktarıcı tüketicilerin kilit stratejisi (aşağıda) |
-| `recovery:` | `off` (varsayılan), `on` | Kilitlenmede kurban seçip işlemi geri al |
-| `detect:` | 10–10000 (varsayılan 100) | Dedektör tarama periyodu (ms) |
+Ödevde olmayan üç isteğe bağlı anahtar ekledik. `mode:` aktarıcı tüketicilerin kilit
+stratejisini seçiyor (`safe` varsayılan, `ordered`, `nested`). `recovery:on` kilitlenme
+olunca bir kurban seçip işlemini geri aldırıyor, varsayılanı `off`. `detect:` dedektörün
+tarama periyodu, 10–10000 ms arası, varsayılanı 100.
 
 ## Mimari
 
 ```
 src/
-├── main.c                 Program akışı, iş parçacığı yaşam döngüsü, tutarlılık kontrolü
-├── config_parser.[ch]     Yapılandırma ayrıştırıcısı ve doğrulayıcı
-├── buffer.[ch]            Sınırlı tampon: dairesel dizi + mutex + 2 sayan semafor
-├── sync.[ch]              İzlenen mutex/semafor işlemleri (log + ölçüm + dedektör kaydı)
-├── producer.[ch]          Üretici iş parçacığı
-├── consumer.[ch]          Tüketici / aktarıcı tüketici iş parçacığı (safe / ordered / nested)
-├── deadlock_detector.[ch] İş parçacığı kayıt defteri + bekleme grafiği analizi yapan dedektör
-├── logger.[ch]            Zaman damgalı, iş parçacığı güvenli loglama
-├── metrics.[ch]           Verim, bekleme, bloke, CPU ve kilitlenme metrikleri
+├── main.c                 akış, thread'leri başlatma/join, tutarlılık kontrolü
+├── config_parser.[ch]     config okuma ve doğrulama
+├── buffer.[ch]            dairesel dizi + mutex + 2 sayan semafor
+├── sync.[ch]              mutex/semafor sarmalayıcıları (log + ölçüm + dedektör kaydı)
+├── producer.[ch]          üretici
+├── consumer.[ch]          tüketici / aktarıcı (safe / ordered / nested)
+├── deadlock_detector.[ch] thread kayıt defteri ve bekleme grafiği analizi
+├── logger.[ch]            zaman damgalı, thread-safe loglama
+├── metrics.[ch]           verim, bekleme, bloke, CPU, kilitlenme metrikleri
 └── common/
-    ├── context.h          Ortak yapılar (worker_t, app_t)
-    └── utils.[ch]         Zaman, uyku, rastgele sayı, metin yardımcıları
+    ├── context.h          worker_t, app_t
+    └── utils.[ch]         zaman, uyku, rastgele sayı, string yardımcıları
 ```
 
-Çalışan iş parçacıkları: her P/C için bir iş parçacığı, bir dedektör iş parçacığı ve ana
-iş parçacığı. Ana iş parçacığı süre dolunca atomik `stop` bayrağını kaldırır, önce dedektörü,
-sonra tüm iş parçacıklarını `pthread_join` ile bekler.
+Her P/C için bir thread, bunlara ek olarak bir dedektör thread'i ve ana thread var. Süre
+dolunca ana thread atomik `stop` bayrağını set ediyor, önce dedektörü durduruyor, sonra
+bütün thread'leri `pthread_join` ile bekliyor.
 
 ### Senkronizasyon
 
-Her tampon klasik üç nesneli çözümle korunur:
+Her tamponda klasik üçlü var. `empty_slots` semaforu kapasiteyle başlıyor ve tampon doluyken
+üreticiyi bekletiyor. `full_slots` 0'dan başlıyor ve tampon boşken tüketiciyi bekletiyor.
+`mutex` ise dairesel diziye (head, tail, count) aynı anda tek thread'in dokunmasını sağlıyor.
+Sıra hep **semafor bekle → mutex al → kritik bölge → mutex bırak → semafor sinyal**. Mutex
+tutulurken semafor beklenirse, kilidi tutup boş yer bekleyen üretici yüzünden tüketiciler
+kilide giremez ve sistem kilitlenir.
 
-- `empty_slots` sayan semaforu (başlangıç = kapasite): üretici eklemeden önce bekler.
-  Tampon doluysa (değer 0) üretici burada bloke olur.
-- `full_slots` sayan semaforu (başlangıç = 0): tüketici almadan önce bekler. Tampon
-  boşsa tüketici burada bloke olur.
-- `mutex`: dairesel diziye (head, tail, count) erişimi karşılıklı dışlamayla korur.
+Aktarıcı tüketicinin (`B>C3>A`) nasıl kilit alacağı `mode:` ile seçiliyor. `safe` modda
+önce girişten alıp kilidi bırakıyor, işliyor, sonra çıkışa ekliyor; aynı anda tek kilit
+tutulduğu için "tut ve bekle" oluşmuyor. `ordered` modda iki kilit birlikte tutuluyor ama
+hep tampon tanım sırasıyla alındığından döngüsel bekleme olmuyor. `nested` modda önce giriş,
+sonra çıkış kilidi alınıyor; `A>C1>B` ile `B>C2>A` birlikte varsa kilitler zıt sırada
+alınıyor ve kilitlenme oluşuyor (Deney 3).
 
-Sıra her zaman **semafor bekle → mutex al → kritik bölge → mutex bırak → semafor sinyal**
-şeklindedir. Mutex tutulurken semafor beklenmez. Tersi yapılsaydı, kilidi tutup boş yer
-bekleyen bir üretici yüzünden tüketiciler kilidi alamaz ve sistem kilitlenirdi.
-
-Aktarıcı tüketicinin (`B>C3>A`) kilit stratejisi `mode:` ile seçilir:
-
-- **safe**: Önce girişten al (kilit al/bırak), sonra işle, sonra çıkışa ekle (kilit al/bırak).
-  Aynı anda en fazla bir kilit tutulduğu için "tut ve bekle" koşulu oluşmaz, kilitlenme olmaz.
-- **ordered**: İki kilit birlikte tutulur ama her zaman global sırayla (tampon tanım sırası).
-  Döngüsel bekleme koşulu ortadan kalkar.
-- **nested**: Önce giriş, sonra çıkış kilidi alınır. `A>C1>B` ile `B>C2>A` birlikte varsa
-  kilitler zıt sırada alınır ve kilitlenme oluşur (Deney 3).
-
-Bekleme işlemleri `pthread_mutex_timedlock` / `sem_timedwait` ile kısa aralıklarla
-yinelenir. Bunun amacı kilitlenme tespiti değildir, yalnızca bloke kalmış bir iş
-parçacığının süre bitiminde ya da kurtarma isteğinde temiz biçimde çıkabilmesidir.
+Beklemeler `pthread_mutex_timedlock` / `sem_timedwait` ile kısa aralıklarla tekrarlanıyor.
+Bunun tespitle ilgisi yok; bloke kalmış bir thread'in süre bitince ya da kurban seçilince
+çıkabilmesi için gerekiyor.
 
 ### Kilitlenme tespiti
 
-1. **Kayıt defteri:** Her iş parçacığı durumunu (çalışıyor, uyuyor, X kilidini bekliyor,
-   X'te öğe/boş yer bekliyor) ve tuttuğu kilitleri tek bir mutex ile korunan deftere yazar.
-2. **Anlık görüntü:** Dedektör her `detect` ms'de defteri kopyalar. Tampon kilitlerini almaz,
-   bu yüzden kendisi bir kilitlenmeye katılamaz.
-3. **Bekleme grafiği ve graf indirgeme:** Kilit bekleyen T → kilidin sahibi (tek örnekli kaynak).
-   Öğe bekleyen T → tamponu besleyen herkes, boş yer bekleyen T → tampondan tüketen herkes
-   (herhangi biri ilerlerse T kurtulur). İlerleyebilen iş parçacıkları sabit noktaya kadar
-   işaretlenir, geriye kalan küme "takılı" kabul edilir.
-4. **Döngü arama:** Takılı kümede DFS ile döngü aranır. Döngü varsa kilitlenme vardır.
-   Döngü yoksa durum "döngüsüz kalıcı bloke" olarak ayrıca uyarılır (ör. tamponu besleyen kimse yok).
-5. **Doğrulama:** Döngü üyeleri ve epoch sayaçları ardışık iki taramada aynı kalmalıdır.
-   Bu, tutarsız bir anlık görüntüden doğabilecek yanlış alarmı önler.
-6. **Rapor:** Döngü (`C1 -> C2 -> C1`), her üyenin tuttuğu ve beklediği kilit, dolaylı bloke
-   olan iş parçacıkları, bekleme grafiği kenarları ve kaynak çekişmesi yazdırılır.
-7. **Kurtarma (`recovery:on`):** Döngüden, kilit tutup kilit bekleyen ve en son beklemeye
-   başlayan iş parçacığı kurban seçilir. Kurban tuttuğu kilidi bırakır, ayırdığı öğe ve
-   yeri semaforlara iade eder, rastgele bir süre geri çekilip yeniden dener.
+Her thread durumunu (çalışıyor, uyuyor, X kilidini bekliyor, X'te öğe ya da boş yer
+bekliyor) ve tuttuğu kilitleri tek bir mutex'le korunan bir kayıt defterine yazıyor.
+Dedektör her `detect` ms'de bu defterin kopyasını alıyor. Tampon kilitlerinin hiçbirini
+almadığı için kendisi bir kilitlenmenin parçası olamıyor.
 
-Ayrıca her taramada kaynak çekişmesi (aynı kaynağı bekleyen ≥2 iş parçacığı) ve 1 s'den
-uzun bloke kalan iş parçacıkları raporlanır.
+Kopya üzerinde bir bekleme grafiği kuruluyor. Kilit bekleyen thread kilidin sahibine,
+öğe bekleyen thread tamponu besleyen herkese, boş yer bekleyen thread de tampondan
+tüketen herkese bağlanıyor; son ikisinde karşı taraftan birinin ilerlemesi yetiyor.
+İlerleyebilen thread'ler değişiklik kalmayana kadar işaretleniyor, geriye kalanlar "takılı"
+sayılıyor ve bunlar arasında DFS ile döngü aranıyor. Döngü varsa kilitlenme var demektir.
+Döngü yoksa (mesela tamponu besleyen kimse kalmamışsa) durum "döngüsüz kalıcı bloke" diye
+ayrıca uyarılıyor.
+
+Yanlış alarm olmasın diye aynı döngünün, üyelerin epoch sayaçları değişmeden iki ardışık
+taramada görülmesini bekliyoruz. Doğrulanan kilitlenmede döngü (`C1 -> C2 -> C1`), her
+üyenin tuttuğu ve beklediği kilit, dolaylı olarak bloke olanlar ve grafiğin kenarları
+loglanıyor. `recovery:on` ise döngüde kilit tutup kilit bekleyenlerden en son beklemeye
+başlayan kurban seçiliyor. Kurban kilidi bırakıyor, ayırdığı öğe ve yeri iade ediyor,
+rastgele bir süre bekleyip tekrar deniyor. Bunlardan ayrı olarak her taramada aynı
+kaynağı bekleyen 2+ thread ve 1 s'den uzun bloke kalanlar da raporlanıyor.
 
 ## Deneyler
 
@@ -171,65 +148,60 @@ uzun bloke kalan iş parçacıkları raporlanır.
 | `config/experiment3.conf` | Deney 3, kilitlenme: 4P/5C, 10 ms, A[5] B[5], `mode:nested`, `recovery:on` |
 | `config/experiment4.conf` | Deney 4, darboğaz: 4P (50 ms) / 10C (10 ms), A[5] |
 | `config/experiment5.conf` | Deney 5, döngüsel bağımlılık: 2P (100 ms) / 10C (10 ms), A[5] B[5] |
-| `config/experiment3_norecovery.conf` | Ek: Deney 3, kurtarma kapalı |
-| `config/experiment3_ordered.conf` | Ek: Deney 3, kilitler global sırayla (önleme) |
-| `config/experiment3_fastdetect.conf` | Ek: Deney 3, dedektör periyodu 20 ms (sıklığın dedektöre bağlılığı) |
-| `config/experiment2.conf -L off` | Ek: Deney 2, dosya logu kapalı (loglama maliyeti) |
 
-Deney 3'te C1 (`A>C1>B`) ve C2 (`B>C2>A`) aktarıcıları, belgedeki öneriye uygun olarak
-A ve B kilitlerini zıt sırada alır.
+Bunlara ek olarak Deney 3'ü kurtarma kapalıyken (`experiment3_norecovery.conf`), kilitler
+sıralıyken (`experiment3_ordered.conf`) ve dedektör periyodu 20 ms iken
+(`experiment3_fastdetect.conf`) tekrar çalıştırdık. Deney 2'yi de loglamanın maliyetini
+görmek için `-L off` ile, dosya logu kapalı olarak çalıştırdık. Deney 3'te C1 (`A>C1>B`)
+ve C2 (`B>C2>A`) ödevdeki öneriye uygun olarak A ve B kilitlerini zıt sırada alıyor.
 
-Her deneyin çıktıları `results/` altındadır: `<ad>_terminal.txt` (terminal çıktısı),
-`<ad>_metrics.txt` (ölçüm raporu), `<ad>_threads.csv` (iş parçacığı bazlı veriler),
-`summary.csv` (tüm deneylerin özeti). Ayrıntılı loglar `logs/<ad>.log.gz` dosyalarındadır
-(`zcat logs/experiment3.log.gz | less`). Belgedeki örnek yapılandırmanın tam terminal çıktısı
-`results/default_terminal.txt`, ayrıştırıcı testlerinin çıktısı `results/parser_tests.txt`,
-ThreadSanitizer kontrolünün çıktısı `results/tsan_check.txt`, ölçüm ortamı
-`results/environment.txt` dosyasındadır.
+Her deneyin terminal çıktısı `results/<ad>_terminal.txt`, ölçüm raporu `<ad>_metrics.txt`,
+thread bazlı verileri `<ad>_threads.csv` dosyasında. Tüm deneylerin özeti `summary.csv`'de.
+Ayrıntılı loglar `logs/<ad>.log.gz` içinde (`zcat logs/experiment3.log.gz | less`).
+`results/` altında ayrıca örnek config'in terminal çıktısı (`default_terminal.txt`),
+ayrıştırıcı testleri (`parser_tests.txt`), ThreadSanitizer çıktısı (`tsan_check.txt`) ve
+ölçüm ortamı (`environment.txt`) var.
 
-Ölçülen metrikler: verim (öğe/s), ortalama bekleme süreleri (boş yer, öğe, mutex, öğenin
-tamponda kalma süresi), CPU kullanımı (`CLOCK_PROCESS_CPUTIME_ID`), iş parçacığı bloke
-süreleri (toplam ve çalışma süresine oranı), kilitlenme sayısı ve sıklığı, tespit gecikmesi.
+Ölçtüğümüz metrikler: verim (öğe/s), ortalama bekleme süreleri (boş yer, öğe, mutex ve
+öğenin tamponda kalma süresi), CPU kullanımı (`CLOCK_PROCESS_CPUTIME_ID`), thread'lerin
+bloke kalma süreleri, kilitlenme sayısı, sıklığı ve tespit gecikmesi.
 
 ## Doğrulama
 
-- `make test`: 13 hatalı yapılandırma reddedilir, geçerli yapılandırmalar kabul edilir,
-  döngüsüz kalıcı bloke senaryosu kilitlenme olarak sayılmaz.
-- Her çalışmanın sonunda **tutarlılık kontrolü** yapılır: iş parçacıklarının saydığı
-  ekleme/çıkarma sayıları, tamponun kilit altında tuttuğu sayaçlar ve semafor değerleri
-  birebir eşleşmelidir. Bir yarış durumu bu eşitlikleri bozardı.
-- Program ThreadSanitizer (`-fsanitize=thread`) ile derlenip beş deney, Deney 3c ve örnek
-  yapılandırma 5'er saniye çalıştırılmış, hiçbir veri yarışı uyarısı alınmamıştır
-  (`results/tsan_check.txt`):
-  ```sh
-  make clean && make CFLAGS="-O1 -g -fsanitize=thread" LDFLAGS="-fsanitize=thread"
-  setarch $(uname -m) -R ./producer_consumer config/experiment2.conf -q
-  ```
-  (`setarch -R`, yeni çekirdeklerde TSan'in ASLR ile uyumsuzluğunu giderir.)
+`make test` 13 hatalı config'in reddedildiğini, geçerlilerin kabul edildiğini ve döngüsüz
+kalıcı blokenin kilitlenme sayılmadığını kontrol ediyor. Her çalışmanın sonunda da bir
+tutarlılık kontrolü yapılıyor: thread'lerin saydığı ekleme/çıkarma sayıları, tamponun kendi
+sayaçları ve semafor değerleri birbirini tutmalı. Race condition olsaydı bu eşitlikler bozulurdu.
 
-## Varsayımlar ve yorumlar
+Programı ThreadSanitizer ile derleyip beş deneyi, Deney 3c'yi ve örnek config'i 5'er saniye
+çalıştırdık, veri yarışı uyarısı çıkmadı (`results/tsan_check.txt`):
 
-- **Örnek yapılandırmada C3'ün süresi:** Belgedeki örnekte `B>C3>A` bağlantısı tanımlı
-  olduğu hâlde `C3:...` süre satırı yoktur. Ayrıştırıcı her iş parçacığı için süre
-  istediğinden (eksik süre sessizce varsayılan bir değerle doldurulmaz, hata verilir)
-  `config/default.conf` dosyasına `C3:2` eklenmiştir. 2 ms, belgedeki diğer iş
-  parçacıklarının 2–3 ms aralıklarına göre seçilmiş bir varsayımdır.
-- **Tüketici süresi:** Belgede `C1:2` için "her 2 ms'de bir tüketir" denmektedir. Tüketici,
-  öğeyi aldıktan sonra bu süre kadar uyur (hesaplamanın simülasyonu). Tampon boşsa bekleme
-  bu süreye eklenir.
-- **Üretici aralığı:** Üretici her öğeyi ekledikten sonra aralık kadar uyur. Tampon doluyken
-  geçen bekleme aralığa eklenir; yani aralık mutlak bir periyot değil, iki üretim arasındaki
-  en kısa süredir.
-- **Zamanlama:** Belgede `sleep()` geçmektedir. `sleep()` saniye çözünürlüklü olduğu için
-  milisaniyelik aralıklarda aynı ailenin `nanosleep()` fonksiyonu kullanılmıştır.
-- **Deney 3:** Belgede "kilitler zıt sırada alınmalı" denmektedir. Bu, `mode:nested` ve iki
-  ters yönlü aktarıcıyla (C1: A→B, C2: B→A) sağlanmıştır. Diğer 3 tüketici son tüketicidir.
-  Aktarıcılar işlem süresini birinci kilidi tutarken harcar; bu, kilitlenme penceresini
-  genişleten bilinçli bir tasarım tercihidir. Kurtarma açık tutulmuştur, böylece 60 s
-  boyunca kilitlenme sıklığı ölçülebilir. Kurtarmasız sürüm ayrıca verilmiştir.
-- **Deney 5:** Belgede kilit modu belirtilmediğinden varsayılan `safe` mod kullanılmıştır.
-- **Kilitlenme sıklığı:** Doğrulanmış ve birbirinden farklı (döngü üyeleri ya da epoch
-  değerleri farklı) kilitlenme sayısının dakikaya oranıdır.
+```sh
+make clean && make CFLAGS="-O1 -g -fsanitize=thread" LDFLAGS="-fsanitize=thread"
+setarch $(uname -m) -R ./producer_consumer config/experiment2.conf -q
+```
+
+`setarch -R` olmadan yeni çekirdeklerde TSan ASLR yüzünden açılmıyor.
+
+## Varsayımlar
+
+Ödevdeki örnekte `B>C3>A` var ama `C3:...` satırı yok. Ayrıştırıcımız eksik süreyi sessizce
+doldurmak yerine hata verdiği için `config/default.conf`'a `C3:2` ekledik; diğer
+thread'lerin 2–3 ms olmasına bakarak 2 ms seçtik.
+
+Tüketici öğeyi aldıktan sonra verilen süre kadar uyuyor (hesaplamayı simüle etmek için),
+tampon boşsa bekleme bu süreye ekleniyor. Üretici de her eklemeden sonra aralık kadar
+uyuyor; tampon doluyken geçen süre buna ekleniyor, yani aralık sabit bir periyot değil, iki
+üretim arasındaki en kısa süre. Ödevde `sleep()` geçiyor ama saniye çözünürlüklü olduğu
+için `nanosleep()` kullandık.
+
+Deney 3'teki "kilitler zıt sırada alınmalı" şartını `mode:nested` ve ters yönlü iki
+aktarıcıyla (C1: A→B, C2: B→A) sağladık, diğer 3 tüketici sadece tüketiyor. Aktarıcılar
+işlem süresini ilk kilidi tutarken harcıyor; bunu kilitlenme penceresini büyütmek için
+bilerek yaptık. Kurtarmayı açık bıraktık ki 60 s boyunca kilitlenme sıklığını ölçebilelim,
+kurtarmasız sürüm de ayrıca var. Deney 5'te kilit modu belirtilmediği için `safe` kullandık.
+Kilitlenme sıklığı, birbirinden farklı (üyeleri ya da epoch'ları farklı) doğrulanmış
+kilitlenmelerin dakikaya oranı.
 
 ## Dizin yapısı
 
@@ -237,11 +209,11 @@ süreleri (toplam ve çalışma süresine oranı), kilitlenme sayısı ve sıkl�
 grup_1A_04/
 ├── Makefile
 ├── README.md
-├── config/          yapılandırma dosyaları
-├── src/             kaynak kod (.c, .h) ve src/common/
+├── config/          config dosyaları
+├── src/             kaynak kod ve src/common/
 ├── scripts/         deney betiği
 ├── tests/           ayrıştırıcı testleri
-├── results/         deney çıktıları ve ölçümler
+├── results/         deney çıktıları
 ├── logs/            ayrıntılı loglar (gzip)
 └── docs/REPORT.pdf  teknik rapor
 ```

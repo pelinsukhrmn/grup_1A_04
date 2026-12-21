@@ -1,5 +1,5 @@
 /*
- * sync.c - İzlenen senkronizasyon işlemlerinin gerçekleştirimi
+ * sync.c - loglayan ve ölçen mutex/semafor sarmalayıcıları
  */
 #include "sync.h"
 #include "deadlock_detector.h"
@@ -11,9 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Zaman aşımlı bekleme denemelerinin aralığı. Uyanma bu süreden önce de
- * olur (kilit bırakılınca / semafor artınca hemen); bu değer yalnızca
- * durdurma ve kurtarma isteklerinin ne kadar hızlı fark edileceğini belirler. */
+/* kilit boşalınca zaten hemen uyanıyor, bu süreler sadece stop/abort
+ * isteğini ne kadar geç fark edeceğimizi belirliyor */
 #define LOCK_POLL_MS 20
 #define SEM_POLL_MS  50
 
@@ -22,23 +21,17 @@ static int stopping(worker_t *w)
     return atomic_load(&w->app->stop);
 }
 
-/* Bekleme süresini istatistiğe işler ve en uzun bloke süresini günceller. */
 static void note_block(worker_t *w, int64_t waited)
 {
     if (waited > w->st.max_block_ns)
         w->st.max_block_ns = waited;
 }
 
-/* ------------------------------------------------------------------ */
-/* MUTEX                                                               */
-/* ------------------------------------------------------------------ */
-
 int sync_lock(worker_t *w, buffer_t *b, int abortable)
 {
     w->st.lock_ops++;
 
-    /* Önce beklemeden dene: kilit boşsa hemen alınır ve "bekleme" yaşanmaz.
-     * trylock başarısızsa kilit başka bir iş parçacığındadır = ÇEKİŞME. */
+    /* trylock tutmazsa kilit başkasında, bunu çekişme olarak sayıyoruz */
     if (pthread_mutex_trylock(&b->mutex) != 0) {
         w->st.lock_contended++;
         if (log_enabled(LOG_SYNC)) {
@@ -59,7 +52,7 @@ int sync_lock(worker_t *w, buffer_t *b, int abortable)
                         strerror(r));
                 abort();
             }
-            /* Hâlâ bekliyoruz: çıkış ya da kurtarma isteği var mı? */
+            /* süre bitti mi, dedektör bizi kurban seçti mi? */
             if (stopping(w) || (abortable && dd_take_abort(w->idx))) {
                 int64_t waited = now_ns() - t0;
                 w->st.lock_wait_ns += waited;
@@ -77,7 +70,6 @@ int sync_lock(worker_t *w, buffer_t *b, int abortable)
         w->st.lock_wait_ns += waited;
         note_block(w, waited);
     }
-    /* Kilit alındı: önce deftere yaz, sonra logla (log sırası gerçek sırayla uyumlu) */
     dd_lock_acquired(w->idx, b->idx);
     log_msg(LOG_SYNC, CAT_LOCK, w->id, "%s, %s kilidini aldı", w->id, b->name);
     return SYNC_OK;
@@ -85,32 +77,23 @@ int sync_lock(worker_t *w, buffer_t *b, int abortable)
 
 void sync_unlock(worker_t *w, buffer_t *b)
 {
-    /* Bırakma, gerçek unlock'tan ÖNCE loglanır; aksi halde bir sonraki
-     * sahibin "aldı" satırı bu "bıraktı" satırından önce görünebilirdi. */
+    /* unlock'tan önce logluyoruz, yoksa sonraki sahibin "aldı" satırı
+     * bizim "bıraktı" satırımızdan önce düşebiliyor */
     dd_lock_released(w->idx, b->idx);
     log_msg(LOG_SYNC, CAT_LOCK, w->id, "%s, %s kilidini bıraktı", w->id, b->name);
     pthread_mutex_unlock(&b->mutex);
 }
 
-/* ------------------------------------------------------------------ */
-/* SEMAFOR                                                             */
-/* ------------------------------------------------------------------ */
-
-/* Ortak semafor bekleme döngüsü.
- *   st       : beklerken deftere yazılacak durum (WAIT_ITEM / WAIT_SLOT)
- *   waits    : bekleme sayacı, wait_ns: toplam bekleme süresi (istatistik)
- */
+/* wait_slot ve wait_item ikisi de bunu kullanıyor */
 static int sem_wait_tracked(worker_t *w, buffer_t *b, sem_t *sem, const char *sem_name,
                             thread_state_t st, uint64_t *waits, int64_t *wait_ns)
 {
-    /* Beklemeden dene: değer > 0 ise hemen azaltılır */
     if (sem_trywait(sem) == 0) {
         log_msg(LOG_SYNC, CAT_SEM, w->id, "%s, sem_wait(%s.%s) -> hemen geçti",
                 w->id, b->name, sem_name);
         return SYNC_OK;
     }
 
-    /* Semafor 0: tampon dolu (boş yer yok) ya da boş (öğe yok) */
     (*waits)++;
     if (st == TS_WAIT_SLOT)
         log_msg(LOG_INFO, CAT_BUFFER, w->id, "%s tamponu DOLU (%d/%d), %s boş yer bekliyor",

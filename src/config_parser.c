@@ -1,13 +1,7 @@
 /*
- * config_parser.c - Yapılandırma dosyası ayrıştırıcısı
- *
- * Ayrıştırma iki aşamalıdır:
- *   1) Satır satır okuma: her satır türüne göre (tampon, süre, bağlantı,
- *      zamanlama, ek anahtar) sınıflandırılır. Tampon adları bu aşamada
- *      metin olarak saklanır; böylece tampon tanımı dosyanın sonunda olsa
- *      bile bağlantı satırları hatasız okunur.
- *   2) Doğrulama: tampon adları çözülür, her iş parçacığının hem bağlantısı
- *      hem zamanlaması olduğu, en az 3 iş parçacığı bulunduğu vb. kontrol edilir.
+ * config_parser.c - config dosyası okuyucu
+ * Önce satırlar okunup sınıflandırılıyor, sonra adlar çözülüp eksikler kontrol ediliyor
+ * (her thread'in bağlantısı ve süresi var mı, en az 3 thread var mı vs.).
  */
 #include "config_parser.h"
 #include "common/utils.h"
@@ -20,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Bağlantı satırlarında tampon adları ilk aşamada metin olarak tutulur. */
+/* tampon tanımı dosyanın sonunda da olabilir, o yüzden adı önce metin olarak saklıyoruz */
 typedef struct {
     char in_name[MAX_NAME];
     char out_name[MAX_NAME];
@@ -76,8 +70,7 @@ static void warn(config_t *cfg, int line, const char *fmt, ...)
     cfg->n_warnings++;
 }
 
-/* Kesinlikle pozitif olmayan / sayı olmayan girdileri reddeden tamsayı okuyucu.
- * atoi() hatalı girdide sessizce 0 döndürdüğü için kullanılmaz. */
+/* atoi bozuk girdide sessizce 0 veriyor, o yüzden kendimiz yazdık */
 static int parse_int(const char *s, int *out)
 {
     if (*s == '\0')
@@ -107,8 +100,7 @@ static int is_any_thread_id(const char *s)
     return is_thread_id(s, 'P') || is_thread_id(s, 'C');
 }
 
-/* Tampon adı: harf ile başlayan, harf/rakam/_ içeren ve iş parçacığı
- * kimliğine benzemeyen bir ad (örn. A, B, KUYRUK1). */
+/* A, B, KUYRUK1 gibi; P3/C2 gibi görünenler tampon adı sayılmaz */
 static int is_buffer_name(const char *s)
 {
     if (!isalpha((unsigned char)s[0]) || is_any_thread_id(s))
@@ -149,7 +141,7 @@ static int get_thread(config_t *cfg, const char *id, char *err, size_t len, int 
     return i;
 }
 
-/* Satırdaki boşlukları tamamen siler ("P1 > A" -> "P1>A"). */
+/* "P1 > A" -> "P1>A" */
 static void remove_spaces(char *s)
 {
     char *w = s;
@@ -221,10 +213,8 @@ static int parse_link(config_t *cfg, char *line, int ln, char *err, size_t len)
     return fail(err, len, ln, "tanınmayan bağlantı biçimi (beklenen: P1>A, A>C1 veya B>C3>A)");
 }
 
-/* Satır türünü belirleyip ilgili ayrıştırıcıyı çağırır. */
 static int parse_line(config_t *cfg, char *raw, int ln, int *seen_t, char *err, size_t len)
 {
-    /* Yorumları kes: "//" ve "#" sonrası yok sayılır */
     char *c = strstr(raw, "//");
     if (c)
         *c = '\0';
@@ -235,7 +225,7 @@ static int parse_line(config_t *cfg, char *raw, int ln, int *seen_t, char *err, 
     if (raw[0] == '\0')
         return 0;
 
-    /* 1) Tampon tanımı: AD[N] */
+    /* AD[N] */
     char *lb = strchr(raw, '[');
     if (lb) {
         char *rb = strchr(lb, ']');
@@ -259,11 +249,10 @@ static int parse_line(config_t *cfg, char *raw, int ln, int *seen_t, char *err, 
         return 0;
     }
 
-    /* 2) Bağlantı: içinde '>' var */
     if (strchr(raw, '>'))
         return parse_link(cfg, raw, ln, err, len);
 
-    /* 3) Anahtar:değer biçimindeki satırlar */
+    /* anahtar:değer */
     char *colon = strchr(raw, ':');
     if (!colon)
         return fail(err, len, ln, "tanınmayan satır: '%s'", raw);
@@ -366,9 +355,8 @@ static int validate(config_t *cfg, int seen_t, char *err, size_t len)
     if (config_count_kind(cfg, KIND_CONSUMER) == 0)
         warn(cfg, 0, "hiç tüketici yok; tamponlar dolunca üreticiler kalıcı olarak bekler");
 
-    /* Her tamponun hem besleyicisi hem tüketicisi var mı? Yoksa iş parçacıkları
-     * kalıcı olarak bloke kalır; bu bir kilitlenme değil tasarım hatasıdır,
-     * kullanıcı uyarılır. */
+    /* besleyeni ya da tüketeni olmayan tampon kilitlenme değil ama thread'ler
+     * sonsuza kadar bekler, en azından uyaralım */
     for (int b = 0; b < cfg->n_buffers; b++) {
         int suppliers = 0, takers = 0;
         for (int i = 0; i < cfg->n_threads; i++) {
@@ -410,7 +398,7 @@ int config_load(const char *path, config_t *cfg, char *err, size_t errlen)
             rc = fail(err, errlen, ln, "satır çok uzun");
             break;
         }
-        /* UTF-8 BOM (Windows not defterleri ekler) atlanır */
+        /* Notepad BOM ekliyor */
         char *s = line;
         if (ln == 1 && (unsigned char)s[0] == 0xEF && (unsigned char)s[1] == 0xBB &&
             (unsigned char)s[2] == 0xBF)

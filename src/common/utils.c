@@ -1,5 +1,5 @@
 /*
- * utils.c - Ortak yardımcı fonksiyonların gerçekleştirimi
+ * utils.c
  */
 #include "utils.h"
 
@@ -12,8 +12,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
-/* Program başlangıç anı (monotonik, ns). Yalnızca main() başında bir kez
- * yazılır, sonra sadece okunur; bu nedenle kilit gerekmez. */
+/* main başında bir kez yazılıyor, sonra hep okunuyor */
 static int64_t g_start_ns = 0;
 
 int64_t now_ns(void)
@@ -40,11 +39,10 @@ void wallclock_str(char *out, size_t len)
     clock_gettime(CLOCK_REALTIME, &ts);
     time_t sec = ts.tv_sec;
 #ifdef _WIN32
-    /* MinGW'de localtime_r yoktur; iş parçacığı güvenli karşılığı localtime_s */
+    /* MinGW'de localtime_r yok */
     localtime_s(&tmv, &sec);
 #else
-    /* localtime() statik bir tampon döndürdüğü için iş parçacığı güvenli
-     * değildir; bu yüzden yeniden girilebilir (reentrant) sürüm kullanılır. */
+    /* localtime thread-safe değil */
     localtime_r(&sec, &tmv);
 #endif
     char base[32];
@@ -59,8 +57,7 @@ void sleep_ms(int ms)
     struct timespec req, rem;
     req.tv_sec = ms / 1000;
     req.tv_nsec = (long)(ms % 1000) * 1000000L;
-    /* nanosleep bir sinyal ile kesilirse (EINTR) kalan süre 'rem' içine
-     * yazılır; kalan süre kadar uyumaya devam ederiz. */
+    /* sinyal gelirse kalan süre kadar uyumaya devam */
     while (nanosleep(&req, &rem) == -1 && errno == EINTR)
         req = rem;
 }
@@ -113,9 +110,7 @@ int ensure_dir(const char *path)
 
 double process_cpu_s(void)
 {
-    /* CLOCK_PROCESS_CPUTIME_ID: prosesin tüm iş parçacıklarının kullanıcı +
-     * çekirdek modunda harcadığı CPU zamanı. Uyuyan / bloke olan iş parçacığı
-     * CPU harcamaz; bu yüzden bu değer gerçek işlemci yükünü gösterir. */
+    /* user + kernel, bütün thread'ler; uyuyan/bloke olan buna eklenmiyor */
     struct timespec ts;
     if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts) != 0)
         return 0.0;

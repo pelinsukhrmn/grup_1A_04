@@ -21,7 +21,6 @@ int buffer_init(buffer_t *b, int idx, const char *name, int capacity)
         return -1;
     if (pthread_mutex_init(&b->mutex, NULL) != 0)
         return -1;
-    /* pshared = 0: semafor aynı prosesin iş parçacıkları arasında paylaşılır */
     if (sem_init(&b->empty_slots, 0, (unsigned)capacity) != 0)
         return -1;
     if (sem_init(&b->full_slots, 0, 0) != 0)
@@ -39,8 +38,7 @@ void buffer_destroy(buffer_t *b)
     b->slots = NULL;
 }
 
-/* Doluluk-zaman integralini günceller (mutex tutulurken çağrılır).
- * Ortalama doluluk = integral / toplam süre. */
+/* ortalama doluluk için count*süre topluyoruz, mutex tutulurken çağır */
 static void account_occupancy(buffer_t *b)
 {
     int64_t now = now_ns();
@@ -50,8 +48,7 @@ static void account_occupancy(buffer_t *b)
 
 void buffer_put_locked(buffer_t *b, const item_t *it)
 {
-    /* Tutarlılık denetimi: semafor doğru kullanıldıysa burada tampon asla
-     * dolu olamaz. Dolu ise senkronizasyon hatası (race condition) vardır. */
+    /* semaforlar doğruysa buraya hiç girmemeli, girerse race var demek */
     if (b->count >= b->capacity) {
         log_msg(LOG_ALERT, CAT_BUFFER, "SISTEM",
                 "TUTARLILIK HATASI: %s dolu tampona ekleme (count=%d)", b->name, b->count);
@@ -85,41 +82,35 @@ void buffer_take_locked(buffer_t *b, item_t *it)
 
 int buffer_insert(worker_t *w, buffer_t *b, item_t *it)
 {
-    /* 1) Boş yer ayır: tampon doluysa burada beklenir (mutex TUTULMUYOR) */
+    /* önce yer ayır, mutex'i tutarken beklersek tüketici giremez */
     int r = sync_wait_slot(w, b);
     if (r != SYNC_OK)
         return r;
 
-    /* 2) Kritik bölge: dairesel diziye yazma. abortable=0 çünkü bu yolda
-     *    başka kilit tutulmaz, kurtarmaya gerek yoktur. */
     r = sync_lock(w, b, 0);
     if (r != SYNC_OK) {
-        sync_post_slot(w, b);   /* ayırdığımız yeri iade et */
+        sync_post_slot(w, b);   /* yeri geri ver */
         return r;
     }
     buffer_put_locked(b, it);
-    /* Log kritik bölge İÇİNDE yazılır: böylece log dosyasındaki ekleme/alma
-     * sırası tampondaki gerçek sırayla birebir aynı olur. */
+    /* log'u kilit içinde yazıyoruz ki dosyadaki sıra tampondakiyle aynı olsun */
     log_msg(LOG_INFO, CAT_BUFFER, w->id, "%s, %d değerini %s tamponuna ekledi (doluluk %d/%d)",
             w->id, it->value, b->name, b->count, b->capacity);
     sync_unlock(w, b);
 
-    /* 3) Tüketicilere "bir öğe var" sinyali */
     sync_post_item(w, b);
     return SYNC_OK;
 }
 
 int buffer_remove(worker_t *w, buffer_t *b, item_t *it)
 {
-    /* 1) Öğe ayır: tampon boşsa burada beklenir */
     int r = sync_wait_item(w, b);
     if (r != SYNC_OK)
         return r;
 
-    /* 2) Kritik bölge: dairesel diziden okuma */
     r = sync_lock(w, b, 0);
     if (r != SYNC_OK) {
-        sync_post_item(w, b);   /* ayırdığımız öğeyi iade et */
+        sync_post_item(w, b);
         return r;
     }
     buffer_take_locked(b, it);
@@ -127,10 +118,8 @@ int buffer_remove(worker_t *w, buffer_t *b, item_t *it)
             w->id, it->value, b->name, b->count, b->capacity);
     sync_unlock(w, b);
 
-    /* 3) Üreticilere "bir yer boşaldı" sinyali */
     sync_post_slot(w, b);
 
-    /* Öğenin kuyrukta (tamponda) beklediği süre */
     w->st.item_age_ns += now_ns() - it->t_insert_ns;
     w->st.item_age_n++;
     return SYNC_OK;
