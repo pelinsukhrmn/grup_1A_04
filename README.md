@@ -17,8 +17,9 @@ kilitlenme (deadlock) arıyor, süre bitince de performans metrikleri yazdırıl
 
 ## Gereksinimler
 
-Linux üzerinde `gcc` (C11), `make` ve POSIX Threads yeterli. Deneyleri Debian tabanlı
-`gcc:14` konteynerinde (glibc, çekirdek 6.6) çalıştırdık. macOS `sem_init`'i desteklemediği
+Linux üzerinde `gcc` (C11), `make` ve POSIX Threads yeterli. Deneyleri Windows'ta Docker
+içinde, Debian tabanlı `gcc:14` konteynerinde çalıştırdık (gcc 14.4.0, WSL2'nin Linux 6.6
+çekirdeği; ayrıntılar `results/environment.txt`'te). macOS `sem_init`'i desteklemediği
 için orada çalışmıyor. Windows'ta MinGW ile derleniyor ama zamanlayıcı yüzünden 10 ms'lik
 aralıklar tutmuyor.
 
@@ -32,8 +33,8 @@ make clean
 
 `make run CONFIG=config/experiment1.conf` istenen config ile çalıştırır. `make experiments`
 beş deneyi sırayla çalıştırıp sonuçları `results/` altına yazar (yaklaşık 5 dk sürüyor),
-`make extra` bunlara ek karşılaştırmaları da ekler. `make test` ayrıştırıcı ve dedektör
-testlerini çalıştırır.
+`make extra` bunlara ek karşılaştırmaları da ekler. `make test` ayrıştırıcı testlerini ve
+kısa çalışma zamanı testlerini çalıştırır (toplam 15-20 s).
 
 ```
 ./producer_consumer <yapilandirma.conf> [-q|-v] [-l log] [-L seviye] [-o dizin] [-n ad] [--check]
@@ -168,20 +169,33 @@ bloke kalma süreleri, kilitlenme sayısı, sıklığı ve tespit gecikmesi.
 
 ## Doğrulama
 
-`make test` 13 hatalı config'in reddedildiğini, geçerlilerin kabul edildiğini ve döngüsüz
-kalıcı blokenin kilitlenme sayılmadığını kontrol ediyor. Her çalışmanın sonunda da bir
+`make test` iki betik çalıştırıyor. `tests/run_parser_tests.sh` 13 hatalı config'in
+reddedildiğini, geçerlilerin kabul edildiğini ve döngüsüz kalıcı blokenin kilitlenme
+sayılmadığını kontrol ediyor (25 test). `tests/run_runtime_tests.sh` ise `tests/configs/rt_*.conf`
+dosyalarıyla programı 2-3 saniyelik koşularda çalıştırıyor (7 test). Bu koşularda şunlara bakılıyor:
+nested modda C1-C2 kilit döngüsünün bulunması; kurtarma kapalıyken bloke thread'lerin süre
+sonunda join edilmesi; kurtarma açıkken geri alınan işlemden sonra sayaçların tutması;
+ordered modda kilitlenme olmaması; yoğun yükte kapasitenin aşılmaması; ayrıştırıcının satır
+uzunluğu sınırı. Kilitlenme config'lerinde aktarıcılar ilk kilidi 200 ms tutarak uyuduğu için
+döngü zamanlamaya bağlı olmadan her koşuda oluşuyor. Testlerin çıktıları geçici bir dizine
+yazılıyor, `results/` değişmiyor.
+
+Her çalışmanın sonunda da bir
 tutarlılık kontrolü yapılıyor: thread'lerin saydığı ekleme/çıkarma sayıları, tamponun kendi
 sayaçları ve semafor değerleri birbirini tutmalı. Race condition olsaydı bu eşitlikler bozulurdu.
 
-Programı ThreadSanitizer ile derleyip beş deneyi, Deney 3c'yi ve örnek config'i 5'er saniye
-çalıştırdık, veri yarışı uyarısı çıkmadı (`results/tsan_check.txt`):
+Programı ThreadSanitizer ile derleyip beş deneyi, Deney 3b ve 3c'yi ve örnek config'i 5'er
+saniye, dört `rt_*.conf` test config'ini de kendi süreleriyle çalıştırdık. 12 koşunun hiçbirinde
+veri yarışı uyarısı çıkmadı (`results/tsan_check.txt`):
 
 ```sh
 make clean && make CFLAGS="-O1 -g -fsanitize=thread" LDFLAGS="-fsanitize=thread"
 setarch $(uname -m) -R ./producer_consumer config/experiment2.conf -q
 ```
 
-`setarch -R` olmadan yeni çekirdeklerde TSan ASLR yüzünden açılmıyor.
+`setarch -R` olmadan yeni çekirdeklerde TSan ASLR yüzünden açılmıyor ("unexpected memory
+mapping"). Docker içinde `setarch` için konteyneri `--security-opt seccomp=unconfined` ile
+başlatmak gerekiyor.
 
 ## Varsayımlar
 

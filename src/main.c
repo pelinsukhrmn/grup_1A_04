@@ -164,12 +164,17 @@ int main(int argc, char **argv)
     }
     if (ensure_dir(out_dir) != 0) {
         fprintf(stderr, "HATA: sonuç dizini oluşturulamadı: %s\n", out_dir);
+        log_close();
         return 1;
     }
 
     for (int b = 0; b < app->cfg.n_buffers; b++) {
         if (buffer_init(&app->buffers[b], b, app->cfg.buffers[b].name, app->cfg.buffers[b].capacity) != 0) {
             fprintf(stderr, "HATA: %s tamponu oluşturulamadı\n", app->cfg.buffers[b].name);
+            /* o ana kadar kurulan tamponları geri al, log tamponunu da diske yaz */
+            while (--b >= 0)
+                buffer_destroy(&app->buffers[b]);
+            log_close();
             return 1;
         }
     }

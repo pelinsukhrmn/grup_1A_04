@@ -4,7 +4,7 @@
 #   make run          : config/default.conf ile çalıştırır (CONFIG=... ile değiştirilebilir)
 #   make experiments  : beş deneyi sırayla çalıştırır (~5 dakika), sonuçlar results/ altında
 #   make extra        : beş deney + ek karşılaştırmalar (3b kurtarmasız, 3c ordered, 2 logsuz)
-#   make test         : hatalı yapılandırma dosyalarıyla ayrıştırıcı testleri
+#   make test         : ayrıştırıcı testleri + kısa çalışma zamanı testleri (~15 s)
 #   make clean        : derleme çıktılarını siler
 #
 # -pthread: hem derleme hem bağlama aşamasında POSIX Threads desteğini açar
@@ -52,6 +52,7 @@ extra: $(TARGET)
 
 test: $(TARGET)
 	@sh tests/run_parser_tests.sh ./$(TARGET)
+	@sh tests/run_runtime_tests.sh ./$(TARGET)
 
 clean:
 	rm -f $(OBJS) $(DEPS) $(TARGET) $(TARGET).exe

@@ -395,8 +395,14 @@ int config_load(const char *path, config_t *cfg, char *err, size_t errlen)
         ln++;
         size_t l = strlen(line);
         if (l == sizeof line - 1 && line[l - 1] != '\n') {
-            rc = fail(err, errlen, ln, "satır çok uzun");
-            break;
+            /* tampon tam doldu; satır gerçekten devam ediyor mu, yoksa dosya
+             * ya da satır tam burada mı bitiyor? */
+            int next = fgetc(f);
+            if (next != EOF && next != '\n') {
+                rc = fail(err, errlen, ln, "satır çok uzun (en fazla %d karakter)",
+                          (int)sizeof line - 1);
+                break;
+            }
         }
         /* Notepad BOM ekliyor */
         char *s = line;

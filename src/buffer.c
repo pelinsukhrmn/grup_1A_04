@@ -20,13 +20,23 @@ int buffer_init(buffer_t *b, int idx, const char *name, int capacity)
     if (!b->slots)
         return -1;
     if (pthread_mutex_init(&b->mutex, NULL) != 0)
-        return -1;
+        goto fail_slots;
     if (sem_init(&b->empty_slots, 0, (unsigned)capacity) != 0)
-        return -1;
+        goto fail_mutex;
     if (sem_init(&b->full_slots, 0, 0) != 0)
-        return -1;
+        goto fail_empty;
     b->created_ns = b->last_change_ns = now_ns();
     return 0;
+
+    /* yarım kalan başlatmada yalnızca o ana kadar oluşturulanları geri al */
+fail_empty:
+    sem_destroy(&b->empty_slots);
+fail_mutex:
+    pthread_mutex_destroy(&b->mutex);
+fail_slots:
+    free(b->slots);
+    b->slots = NULL;
+    return -1;
 }
 
 void buffer_destroy(buffer_t *b)
