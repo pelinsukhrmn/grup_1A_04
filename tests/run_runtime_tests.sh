@@ -1,7 +1,7 @@
 #!/bin/sh
 # run_runtime_tests.sh - programı kısa süreli çalıştırıp davranışını denetler
 #   Kullanım: sh tests/run_runtime_tests.sh ./producer_consumer
-# Her koşu 2-3 s sürer. Çıktılar geçici bir dizine yazılır, results/ ve
+# Her koşu 2-4 s sürer. Çıktılar geçici bir dizine yazılır, results/ ve
 # summary.csv'ye dokunulmaz. Kilitlenme testleri zamanlamaya değil, config'teki
 # 200 ms'lik "kilidi tutarak uyuma" düzenine dayanır; bu yüzden her koşuda oluşur.
 BIN=${1:-./producer_consumer}
@@ -79,7 +79,82 @@ else
     bad "yoğun yük testi (çıkış $rc)"
 fi
 
-# 8) Ayrıştırıcı satır uzunluğu sınırı (512 baytlık okuma tamponu)
+# Kilitli geçen süre (ondalıklı saniye) ve ölçülen süre
+dl_secs()   { awk -F': *' '/^Kilitli geçen süre/ { split($2, a, " "); print a[1]; exit }' "$TMP/$1.out"; }
+wall_secs() { awk -F': *' '/^Ölçülen süre/ { split($2, a, " "); print a[1]; exit }' "$TMP/$1.out"; }
+cycle_seen() { grep "Döngüsel bekleme" "$TMP/$1.out" | grep -Eq "$2"; }
+
+# İki bağımsız döngü, kurtarma kapalı: ikisi de ayrı kilitlenme olarak
+# raporlanmalı, kilitli süre iki kez sayılmamalı (ölçülen süreyi aşmamalı)
+run two "$DIR/rt_two_cycles.conf"
+if [ "$(num two 'Tespit edilen kilitlenme')" -eq 2 ] &&
+   cycle_seen two "C1 -> C2|C2 -> C1" && cycle_seen two "C3 -> C4|C4 -> C3" &&
+   awk -v d="$(dl_secs two)" -v w="$(wall_secs two)" 'BEGIN { exit !(d > 0 && d <= w) }' &&
+   consistent two && all_joined two; then
+    ok "iki eşzamanlı döngü ayrı ayrı tespit edildi, kilitli süre tek sayıldı"
+else
+    bad "iki eşzamanlı döngü testi (kilitlenme: $(num two 'Tespit edilen kilitlenme'), çıkış $rc)"
+fi
+
+# İki bağımsız döngü, kurtarma açık: her döngüde ayrı kurban seçilmeli; seçilen
+# her kurban geri almalı (süre bitmeden hemen önce seçilen en fazla bir kurban
+# geri almak yerine durma sinyali alabilir) ve sayaçlar tutmalı
+run tworec "$DIR/rt_two_cycles_recovery.conf"
+picked=$(num tworec 'Kurtarma (kurban seçimi)')
+undone=$(grep "geri alınan işlem" "$TMP/tworec.out" | head -1 | sed 's/.*geri alınan işlem: *\([0-9][0-9]*\).*/\1/')
+if grep -Eq "Kurtarma: (C1|C2) kurban" "$TMP/tworec.log" && grep -Eq "Kurtarma: (C3|C4) kurban" "$TMP/tworec.log" &&
+   [ "${undone:-0}" -ge 2 ] && [ "$undone" -le "$picked" ] && [ $((picked - undone)) -le 1 ] &&
+   consistent tworec && all_joined tworec; then
+    ok "iki döngünün her birinde kurban geri alındı ($undone/$picked), kaynak kaybı yok"
+else
+    bad "iki döngülü kurtarma testi (seçilen ${picked:-?}, geri alınan ${undone:-?}, çıkış $rc)"
+fi
+
+# Döngü çözülüp yeniden oluşmalı: kurtarmadan sonra "sona erdi" kaydı ve ardından
+# yeni bir tespit gelmeli
+if grep -E "TESPİT EDİLDİ #|sona erdi \(döngü çözüldü\)" "$TMP/rec.log" |
+   awk '/sona erdi/ { ended = 1 } /TESPİT EDİLDİ #/ && ended { again = 1 } END { exit !again }'; then
+    ok "çözülen döngü yeniden oluştuğunda tekrar tespit edildi"
+else
+    bad "döngünün çözülüp yeniden oluşması gözlenmedi"
+fi
+
+# Dedektör kapanışı: süre bitince süren kilitlenmeyi kapatıp durmalı ve bunu
+# worker thread'ler join edilmeden önce yapmalı
+if grep -q "sona erdi (program sonlandı)" "$TMP/norec.log" &&
+   awk '/Kilitlenme dedektörü durdu/ { d = NR } /Tüm iş parçacıkları sonlandı/ { j = NR }
+        END { exit !(d && j && d < j) }' "$TMP/norec.log"; then
+    ok "dedektör program sonunda kilitlenmeyi kapatıp düzgün durdu"
+else
+    bad "dedektör kapanış sırası"
+fi
+
+# Birden çok tampon aynı anda: üç tamponlu hatta her tampona ekleme yapılmalı,
+# öğeler hattın sonundan çıkmalı, sayaçlar tutmalı
+run multi "$DIR/rt_multi_buffer.conf"
+if consistent multi && [ "$(num multi '  - son tüketim')" -ge 1 ] &&
+   sed -n '/--- 6)/,/^(DOLUBEK/p' "$TMP/multi.out" |
+   awk '$1 ~ /^[ABC]$/ { n++; if ($3 < 1) zero = 1 } END { exit !(n == 3 && !zero) }'; then
+    ok "üç tampon birlikte kullanıldı, öğeler hattın sonuna ulaştı, sayaçlar tutarlı"
+else
+    bad "çok tamponlu hat testi (çıkış $rc)"
+fi
+
+# Kapasite bütün koşularda korunmalı: hiçbir tamponun en yüksek doluluğu
+# kapasitesini aşmamalı (kilitlenme ve kurtarma koşuları dahil)
+over=""
+for r in norec rec ord load two tworec multi; do
+    sed -n '/--- 6)/,/^(DOLUBEK/p' "$TMP/$r.out" |
+        awk 'NR > 2 && NF >= 6 && $2 ~ /^[0-9]+$/ { n++; if ($6 > $2) o = 1 } END { exit !(n && !o) }' ||
+        over="$over $r"
+done
+if [ -z "$over" ]; then
+    ok "yedi koşunun hiçbirinde tampon kapasitesi aşılmadı"
+else
+    bad "kapasite aşıldı ya da tablo okunamadı:$over"
+fi
+
+# Ayrıştırıcı satır uzunluğu sınırı (512 baytlık okuma tamponu)
 base="A[5]
 t:1
 P1>A

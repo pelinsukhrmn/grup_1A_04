@@ -3,6 +3,7 @@
  * Her taramada registry'nin kopyası alınır, ilerleyebilen thread'ler işaretlenir,
  * kalanlar (takılı küme) üzerinde wait-for graph'ta DFS ile döngü aranır.
  * Aynı döngü üst üste iki taramada aynı epoch'larla görülürse kilitlenme sayıyoruz.
+ * Ortak üyesi olmayan döngülerin her biri ayrı bir kilitlenme olarak izleniyor.
  */
 #include "deadlock_detector.h"
 #include "logger.h"
@@ -49,11 +50,22 @@ typedef struct {
     uint64_t epoch[MAX_THREADS];
 } sig_t_;
 
-static sig_t_ g_prev_cycle, g_reported_cycle;
+/* ortak üyesi olmayan döngü sayısı en fazla thread sayısının yarısı olabilir */
+#define MAX_CYCLES (MAX_THREADS / 2)
+
+typedef struct {
+    sig_t_ sig;
+    uint64_t no;              /* kaçıncı kilitlenme */
+    int64_t start_ns;         /* döngüyü kapatan son bekleme */
+    int64_t last_remind_ns;
+} active_t;
+
+static sig_t_ g_prev_cycles[MAX_CYCLES];   /* önceki taramada görülen döngüler */
+static int g_n_prev = 0;
+static active_t g_active[MAX_CYCLES];      /* raporlanmış, hâlâ süren döngüler */
+static int g_n_active = 0;
+static int64_t g_dl_start_ns = 0;          /* en az bir döngünün sürdüğü aralığın başı */
 static sig_t_ g_prev_stuck, g_reported_stuck;
-static int g_dl_active = 0;
-static int64_t g_dl_start_ns = 0;
-static int64_t g_dl_last_remind_ns = 0;
 static uint64_t g_warned_epoch[MAX_THREADS];
 static int64_t g_last_contention_log[MAX_BUFFERS][3];
 
@@ -161,30 +173,31 @@ typedef struct {
     int empty_val[MAX_BUFFERS];
     int prog[MAX_THREADS];       /* ilerleyebilir mi */
     int in_s[MAX_THREADS];       /* takılı kümede mi */
+    int skip[MAX_THREADS];       /* bu taramada başka döngüye atanmış */
     int64_t now;
 } scan_t;
 
 static const char *wname(int i) { return g_app->workers[i].id; }
 static const char *bname(int b) { return g_app->buffers[b].name; }
 
-/* t'nin beklediği thread'ler (sadece takılı kümedekiler). lock_only=1 ise
- * tampon kenarları atlanır. */
+/* t'nin beklediği thread'ler (sadece takılı kümedekiler, skip işaretliler hariç).
+ * lock_only=1 ise tampon kenarları atlanır. */
 static int edges_of(const scan_t *s, int t, int lock_only, int *out)
 {
     int k = 0;
     const entry_t *e = &s->snap[t];
     if (e->state == TS_WAIT_LOCK) {
         int h = s->holder[e->res];
-        if (h >= 0 && h != t && s->in_s[h])
+        if (h >= 0 && h != t && s->in_s[h] && !s->skip[h])
             out[k++] = h;
     } else if (!lock_only && e->state == TS_WAIT_ITEM) {
         /* öğe bekleyen, o tampona yazan herkesi bekliyor sayılır */
         for (int j = 0; j < s->n; j++)
-            if (j != t && s->in_s[j] && g_app->workers[j].out_buf == e->res)
+            if (j != t && s->in_s[j] && !s->skip[j] && g_app->workers[j].out_buf == e->res)
                 out[k++] = j;
     } else if (!lock_only && e->state == TS_WAIT_SLOT) {
         for (int j = 0; j < s->n; j++)
-            if (j != t && s->in_s[j] && g_app->workers[j].in_buf == e->res)
+            if (j != t && s->in_s[j] && !s->skip[j] && g_app->workers[j].in_buf == e->res)
                 out[k++] = j;
     }
     return k;
@@ -224,12 +237,34 @@ static int find_cycle(const scan_t *s, int lock_only, int *cyc)
     int color[MAX_THREADS] = {0};
     int path[MAX_THREADS];
     for (int t = 0; t < s->n; t++) {
-        if (!s->in_s[t] || color[t])
+        if (!s->in_s[t] || s->skip[t] || color[t])
             continue;
         int depth = 0;
         int len = dfs(s, t, lock_only, color, path, &depth, cyc);
         if (len)
             return len;
+    }
+    return 0;
+}
+
+/* from, bekleme grafiğinde target'taki bir thread'e ulaşıyor mu */
+static int reaches(const scan_t *s, int from, const int *target)
+{
+    int seen[MAX_THREADS] = {0}, stack[MAX_THREADS], top = 0;
+    stack[top++] = from;
+    seen[from] = 1;
+    while (top) {
+        int u = stack[--top], nb[MAX_THREADS];
+        int k = edges_of(s, u, 0, nb);
+        for (int i = 0; i < k; i++) {
+            int v = nb[i];
+            if (target[v])
+                return 1;
+            if (!seen[v]) {
+                seen[v] = 1;
+                stack[top++] = v;
+            }
+        }
     }
     return 0;
 }
@@ -388,7 +423,10 @@ static void analyze_contention(scan_t *s)
     }
 }
 
-static void report_deadlock(scan_t *s, const int *cyc, int clen, int via_lock_only)
+/* in_cycle: bu taramada herhangi bir döngüde olanlar. Raporlanan kilitlenmenin
+ * başladığı an (döngüyü kapatan son bekleme) döner. */
+static int64_t report_deadlock(scan_t *s, const int *cyc, int clen, int via_lock_only,
+                               const int *in_cycle)
 {
     g_stats.deadlocks++;
     double t = elapsed_s();
@@ -404,9 +442,6 @@ static void report_deadlock(scan_t *s, const int *cyc, int clen, int via_lock_on
     g_stats.detect_latency_ns += latency;
     if (latency > g_stats.max_detect_latency_ns)
         g_stats.max_detect_latency_ns = latency;
-    g_dl_active = 1;
-    g_dl_start_ns = formed;
-    g_dl_last_remind_ns = s->now;
 
     char chain[512] = "";
     for (int i = 0; i <= clen; i++) {
@@ -425,15 +460,17 @@ static void report_deadlock(scan_t *s, const int *cyc, int clen, int via_lock_on
         log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR", "  %s", d);
     }
 
+    /* diğerleri: döngüde olmayıp bu döngüye bağlı olduğu için bekleyenler.
+     * Başka bir döngünün üyeleri burada sayılmıyor, onlar ayrı raporlanıyor. */
+    int mine[MAX_THREADS] = {0}, shown[MAX_THREADS] = {0};
+    for (int j = 0; j < clen; j++)
+        mine[cyc[j]] = shown[cyc[j]] = 1;
     char others[1024] = "";
     int n_other = 0;
     for (int i = 0; i < s->n; i++) {
-        int in_cycle = 0;
-        for (int j = 0; j < clen; j++)
-            if (cyc[j] == i)
-                in_cycle = 1;
-        if (!s->in_s[i] || in_cycle)
+        if (!s->in_s[i] || in_cycle[i] || !reaches(s, i, mine))
             continue;
+        shown[i] = 1;
         n_other++;
         const entry_t *e = &s->snap[i];
         size_t l = strlen(others);
@@ -447,7 +484,7 @@ static void report_deadlock(scan_t *s, const int *cyc, int clen, int via_lock_on
 
     char edges[1536] = "";
     for (int i = 0; i < s->n; i++) {
-        if (!s->in_s[i])
+        if (!shown[i])
             continue;
         int nb[MAX_THREADS];
         int k = edges_of(s, i, 0, nb);
@@ -472,7 +509,7 @@ static void report_deadlock(scan_t *s, const int *cyc, int clen, int via_lock_on
     if (!g_app->cfg.recovery) {
         log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR",
                 "Kurtarma kapalı (recovery:off): ilgili iş parçacıkları süre bitene kadar bloke kalacak");
-        return;
+        return formed;
     }
 
     /* kurban: kilit tutup kilit bekleyenlerden en son beklemeye gireni
@@ -488,7 +525,7 @@ static void report_deadlock(scan_t *s, const int *cyc, int clen, int via_lock_on
     if (victim < 0) {
         log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR",
                 "Kurtarma yapılamadı: döngüde geri alınabilir kilit bekleyişi yok");
-        return;
+        return formed;
     }
     pthread_mutex_lock(&g_reg_mx);
     /* epoch değiştiyse kurban bu arada ilerlemiş, dokunma */
@@ -499,23 +536,43 @@ static void report_deadlock(scan_t *s, const int *cyc, int clen, int via_lock_on
     log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR",
             "Kurtarma: %s kurban seçildi; tuttuğu kilidi bırakıp işlemini geri alması istendi",
             wname(victim));
+    return formed;
 }
 
-static void end_deadlock_if_active(int64_t now, const char *why)
+/* geri alma olduysa bitiş anı o an, dedektörün fark ettiği tarama değil */
+static int64_t end_time(int64_t start, int64_t now)
 {
-    if (!g_dl_active)
-        return;
-    /* geri alma olduysa bitiş anı o an, dedektörün fark ettiği tarama değil */
     pthread_mutex_lock(&g_reg_mx);
     int64_t aborted_at = g_last_abort_ns;
     pthread_mutex_unlock(&g_reg_mx);
-    if (aborted_at > g_dl_start_ns && aborted_at < now)
-        now = aborted_at;
-    double dur = (now - g_dl_start_ns) / 1e9;
-    g_stats.deadlocked_s += dur;
-    g_dl_active = 0;
-    log_msg(LOG_NOTE, CAT_DEADLOCK, "DEDEKTOR", "Kilitlenme sona erdi (%s), süre %.1f ms", why,
-            dur * 1e3);
+    return (aborted_at > start && aborted_at < now) ? aborted_at : now;
+}
+
+/* k. aktif kilitlenmeyi kapat. Hiç aktif kalmadıysa geçen süre toplama eklenir;
+ * döngüler çakışırsa aynı süre iki kez sayılmasın diye aralıkların birleşimi alınıyor */
+static void end_active(int k, int64_t now, const char *why)
+{
+    active_t *a = &g_active[k];
+    double dur = (end_time(a->start_ns, now) - a->start_ns) / 1e9;
+    log_msg(LOG_NOTE, CAT_DEADLOCK, "DEDEKTOR", "Kilitlenme #%llu sona erdi (%s), süre %.1f ms",
+            (unsigned long long)a->no, why, dur * 1e3);
+    g_active[k] = g_active[--g_n_active];
+    if (g_n_active == 0)
+        g_stats.deadlocked_s += (end_time(g_dl_start_ns, now) - g_dl_start_ns) / 1e9;
+}
+
+static void end_all_active(int64_t now, const char *why)
+{
+    while (g_n_active)
+        end_active(g_n_active - 1, now, why);
+}
+
+static int sig_in(const sig_t_ *sig, const sig_t_ *list, int n)
+{
+    for (int i = 0; i < n; i++)
+        if (sig_eq(sig, &list[i]))
+            return 1;
+    return 0;
 }
 
 static void scan(void)
@@ -542,50 +599,75 @@ static void scan(void)
     for (int i = 0; i < s.n; i++)
         any_stuck |= s.in_s[i];
     if (!any_stuck) {
-        g_prev_cycle.n = 0;
+        g_n_prev = 0;
         g_prev_stuck.n = 0;
-        end_deadlock_if_active(s.now, "döngü çözüldü");
+        end_all_active(s.now, "döngü çözüldü");
         return;
     }
 
-    /* önce sadece kilit kenarlarıyla dene, olmazsa tamponları da kat */
-    int cyc[MAX_THREADS];
-    int via_lock = 1;
-    int clen = find_cycle(&s, 1, cyc);
-    if (!clen) {
-        via_lock = 0;
-        clen = find_cycle(&s, 0, cyc);
-    }
-
-    if (clen) {
-        g_prev_stuck.n = 0;
-        sig_t_ sig;
-        make_sig(&s, cyc, clen, &sig);
-        /* farklı bir döngü çıktıysa eskisi çözülmüş demek */
-        if (g_dl_active && !sig_eq(&sig, &g_reported_cycle))
-            end_deadlock_if_active(s.now, "döngü çözüldü");
-        int confirmed = sig_eq(&sig, &g_prev_cycle);
-        g_prev_cycle = sig;
-        if (!confirmed)
-            return;                           /* bir tur daha bekle */
-        if (sig_eq(&sig, &g_reported_cycle)) {
-            if (s.now - g_dl_last_remind_ns >= REMIND_NS) {
-                g_dl_last_remind_ns = s.now;
-                log_msg(LOG_WARN, CAT_DEADLOCK, "DEDEKTOR",
-                        "Kilitlenme #%llu sürüyor (%.1f s): %d iş parçacığı döngüde",
-                        (unsigned long long)g_stats.deadlocks, (s.now - g_dl_start_ns) / 1e9, clen);
-            }
-            return;
+    /* ortak üyesi olmayan bütün döngüleri topla: önce sadece kilit kenarlarıyla,
+     * sonra tamponları da katarak. Bulunan döngünün üyeleri sonraki aramalarda
+     * atlanıyor, yoksa DFS hep aynı döngüyü bulup ikincisini gözden kaçırıyor. */
+    static struct { int len, via_lock; int m[MAX_THREADS]; } found[MAX_CYCLES];
+    static sig_t_ sigs[MAX_CYCLES];
+    int nf = 0;
+    int in_cycle[MAX_THREADS] = {0};
+    memset(s.skip, 0, sizeof s.skip);
+    for (int pass = 1; pass >= 0; pass--) {
+        while (nf < MAX_CYCLES) {
+            int len = find_cycle(&s, pass, found[nf].m);
+            if (!len)
+                break;
+            found[nf].len = len;
+            found[nf].via_lock = pass;
+            for (int j = 0; j < len; j++)
+                s.skip[found[nf].m[j]] = in_cycle[found[nf].m[j]] = 1;
+            make_sig(&s, found[nf].m, len, &sigs[nf]);
+            nf++;
         }
-        end_deadlock_if_active(s.now, "yeni döngü oluştu");
-        g_reported_cycle = sig;
-        report_deadlock(&s, cyc, clen, via_lock);
+    }
+    memset(s.skip, 0, sizeof s.skip);   /* raporda bütün kenarlar görünsün */
+
+    if (nf) {
+        g_prev_stuck.n = 0;
+        /* raporlanmış ama artık görünmeyen döngü çözülmüş demek */
+        for (int k = g_n_active - 1; k >= 0; k--)
+            if (!sig_in(&g_active[k].sig, sigs, nf))
+                end_active(k, s.now, "döngü çözüldü");
+        for (int c = 0; c < nf; c++) {
+            int done = 0;
+            for (int k = 0; k < g_n_active && !done; k++) {
+                active_t *a = &g_active[k];
+                if (!sig_eq(&sigs[c], &a->sig))
+                    continue;
+                done = 1;
+                if (s.now - a->last_remind_ns >= REMIND_NS) {
+                    a->last_remind_ns = s.now;
+                    log_msg(LOG_WARN, CAT_DEADLOCK, "DEDEKTOR",
+                            "Kilitlenme #%llu sürüyor (%.1f s): %d iş parçacığı döngüde",
+                            (unsigned long long)a->no, (s.now - a->start_ns) / 1e9, found[c].len);
+                }
+            }
+            /* yeni döngü: bir önceki taramada da aynen görüldüyse kesinleşir */
+            if (done || !sig_in(&sigs[c], g_prev_cycles, g_n_prev))
+                continue;
+            int64_t formed = report_deadlock(&s, found[c].m, found[c].len, found[c].via_lock, in_cycle);
+            if (g_n_active == 0 || formed < g_dl_start_ns)
+                g_dl_start_ns = formed;
+            active_t *a = &g_active[g_n_active++];
+            a->sig = sigs[c];
+            a->no = g_stats.deadlocks;
+            a->start_ns = formed;
+            a->last_remind_ns = s.now;
+        }
+        memcpy(g_prev_cycles, sigs, sizeof(sig_t_) * (size_t)nf);
+        g_n_prev = nf;
         return;
     }
 
     /* döngü yok ama takılan var, mesela tamponu besleyen kimse kalmamış */
-    g_prev_cycle.n = 0;
-    end_deadlock_if_active(s.now, "döngü çözüldü");
+    g_n_prev = 0;
+    end_all_active(s.now, "döngü çözüldü");
     int members[MAX_THREADS], k = 0;
     for (int i = 0; i < s.n; i++)
         if (s.in_s[i])
@@ -624,7 +706,7 @@ static void *detector_main(void *arg)
         g_stats.scans++;
         g_stats.scan_ns += now_ns() - t0;
     }
-    end_deadlock_if_active(now_ns(), "program sonlandı");
+    end_all_active(now_ns(), "program sonlandı");
     log_msg(LOG_NOTE, CAT_DEADLOCK, "DEDEKTOR", "Kilitlenme dedektörü durdu (%llu tarama)",
             (unsigned long long)g_stats.scans);
     return NULL;

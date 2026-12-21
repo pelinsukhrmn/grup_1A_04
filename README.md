@@ -34,7 +34,7 @@ make clean
 `make run CONFIG=config/experiment1.conf` istenen config ile çalıştırır. `make experiments`
 beş deneyi sırayla çalıştırıp sonuçları `results/` altına yazar (yaklaşık 5 dk sürüyor),
 `make extra` bunlara ek karşılaştırmaları da ekler. `make test` ayrıştırıcı testlerini ve
-kısa çalışma zamanı testlerini çalıştırır (toplam 15-20 s).
+kısa çalışma zamanı testlerini çalıştırır (toplam yaklaşık 35 s).
 
 ```
 ./producer_consumer <yapilandirma.conf> [-q|-v] [-l log] [-L seviye] [-o dizin] [-n ad] [--check]
@@ -129,12 +129,16 @@ Kopya üzerinde bir bekleme grafiği kuruluyor. Kilit bekleyen thread kilidin sa
 tüketen herkese bağlanıyor; son ikisinde karşı taraftan birinin ilerlemesi yetiyor.
 İlerleyebilen thread'ler değişiklik kalmayana kadar işaretleniyor, geriye kalanlar "takılı"
 sayılıyor ve bunlar arasında DFS ile döngü aranıyor. Döngü varsa kilitlenme var demektir.
+Bulunan döngünün üyeleri atlanarak arama tekrarlanıyor, böylece aynı anda oluşan ve ortak
+üyesi olmayan döngülerin (ör. C1↔C2 ve C3↔C4) her biri ayrı kilitlenme olarak raporlanıyor
+ve kurtarma açıksa her birinde ayrı kurban seçiliyor. Kilitli geçen süre hesaplanırken
+çakışan döngülerin süresi iki kez sayılmıyor.
 Döngü yoksa (mesela tamponu besleyen kimse kalmamışsa) durum "döngüsüz kalıcı bloke" diye
 ayrıca uyarılıyor.
 
 Yanlış alarm olmasın diye aynı döngünün, üyelerin epoch sayaçları değişmeden iki ardışık
 taramada görülmesini bekliyoruz. Doğrulanan kilitlenmede döngü (`C1 -> C2 -> C1`), her
-üyenin tuttuğu ve beklediği kilit, dolaylı olarak bloke olanlar ve grafiğin kenarları
+üyenin tuttuğu ve beklediği kilit, o döngü yüzünden dolaylı olarak bloke olanlar ve grafiğin kenarları
 loglanıyor. `recovery:on` ise döngüde kilit tutup kilit bekleyenlerden en son beklemeye
 başlayan kurban seçiliyor. Kurban kilidi bırakıyor, ayırdığı öğe ve yeri iade ediyor,
 rastgele bir süre bekleyip tekrar deniyor. Bunlardan ayrı olarak her taramada aynı
@@ -172,12 +176,15 @@ bloke kalma süreleri, kilitlenme sayısı, sıklığı ve tespit gecikmesi.
 `make test` iki betik çalıştırıyor. `tests/run_parser_tests.sh` 13 hatalı config'in
 reddedildiğini, geçerlilerin kabul edildiğini ve döngüsüz kalıcı blokenin kilitlenme
 sayılmadığını kontrol ediyor (25 test). `tests/run_runtime_tests.sh` ise `tests/configs/rt_*.conf`
-dosyalarıyla programı 2-3 saniyelik koşularda çalıştırıyor (7 test). Bu koşularda şunlara bakılıyor:
-nested modda C1-C2 kilit döngüsünün bulunması; kurtarma kapalıyken bloke thread'lerin süre
-sonunda join edilmesi; kurtarma açıkken geri alınan işlemden sonra sayaçların tutması;
-ordered modda kilitlenme olmaması; yoğun yükte kapasitenin aşılmaması; ayrıştırıcının satır
-uzunluğu sınırı. Kilitlenme config'lerinde aktarıcılar ilk kilidi 200 ms tutarak uyuduğu için
-döngü zamanlamaya bağlı olmadan her koşuda oluşuyor. Testlerin çıktıları geçici bir dizine
+dosyalarıyla programı 2-4 saniyelik koşularda çalıştırıyor (13 test). Kilitlenme tarafında
+nested modda C1-C2 döngüsünün bulunmasına, kurtarma kapalıyken bloke thread'lerin süre sonunda
+join edilmesine ve dedektörün süren kilitlenmeyi kapatıp thread'lerden önce durmasına bakılıyor.
+Kurtarma açıkken geri alınan işlemlerden sonra sayaçların tutması, çözülen döngünün yeniden
+oluşunca tekrar bulunması ve aynı anda oluşan iki bağımsız döngünün ayrı ayrı sayılıp her
+birinde kurban seçilmesi de deneniyor. Diğer testler ordered modda kilitlenme olmamasını,
+yoğun yükte ve üç tamponlu bir işlem hattında kapasitenin hiçbir koşuda aşılmamasını ve
+ayrıştırıcının satır uzunluğu sınırını kontrol ediyor. Kilitlenme config'lerinde aktarıcılar
+ilk kilidi 200 ms tutarak uyuduğu için döngü zamanlamaya bağlı olmadan her koşuda oluşuyor. Testlerin çıktıları geçici bir dizine
 yazılıyor, `results/` değişmiyor.
 
 Her çalışmanın sonunda da bir
@@ -185,12 +192,19 @@ tutarlılık kontrolü yapılıyor: thread'lerin saydığı ekleme/çıkarma say
 sayaçları ve semafor değerleri birbirini tutmalı. Race condition olsaydı bu eşitlikler bozulurdu.
 
 Programı ThreadSanitizer ile derleyip beş deneyi, Deney 3b ve 3c'yi ve örnek config'i 5'er
-saniye, dört `rt_*.conf` test config'ini de kendi süreleriyle çalıştırdık. 12 koşunun hiçbirinde
-veri yarışı uyarısı çıkmadı (`results/tsan_check.txt`):
+saniye, yedi `rt_*.conf` test config'ini de kendi süreleriyle çalıştırdık. 15 koşunun hiçbirinde
+veri yarışı uyarısı çıkmadı (`results/tsan_check.txt`). Aynı 15 koşuyu AddressSanitizer,
+LeakSanitizer ve UndefinedBehaviorSanitizer ile derlenmiş sürümle de tekrarladık; bu ikiliyle
+ayrıştırıcı testlerini de çalıştırdık, böylece hatalı config'lerin hata yolları da denendi.
+Bellek hatası, sızıntı ya da tanımsız davranış bildirilmedi (`results/asan_ubsan_check.txt`):
 
 ```sh
 make clean && make CFLAGS="-O1 -g -fsanitize=thread" LDFLAGS="-fsanitize=thread"
 setarch $(uname -m) -R ./producer_consumer config/experiment2.conf -q
+
+make clean && make CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
+                   LDFLAGS="-fsanitize=address,undefined"
+sh tests/run_parser_tests.sh ./producer_consumer
 ```
 
 `setarch -R` olmadan yeni çekirdeklerde TSan ASLR yüzünden açılmıyor ("unexpected memory
@@ -226,7 +240,7 @@ grup_1A_04/
 ├── config/          config dosyaları
 ├── src/             kaynak kod ve src/common/
 ├── scripts/         deney betiği
-├── tests/           ayrıştırıcı testleri
+├── tests/           ayrıştırıcı ve çalışma zamanı testleri
 ├── results/         deney çıktıları
 ├── logs/            ayrıntılı loglar (gzip)
 └── docs/REPORT.pdf  teknik rapor
