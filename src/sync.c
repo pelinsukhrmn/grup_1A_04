@@ -34,9 +34,9 @@ int sync_lock(worker_t *w, buffer_t *b, int abortable)
     /* trylock tutmazsa kilit başkasında, bunu çekişme olarak sayıyoruz */
     if (pthread_mutex_trylock(&b->mutex) != 0) {
         w->st.lock_contended++;
-        if (log_enabled(LOG_SYNC)) {
+        if (log_enabled(LOG_INFO)) {
             int h = dd_lock_holder(b->idx);
-            log_msg(LOG_SYNC, CAT_WAIT, w->id, "%s, %s kilidini bekliyor (sahibi: %s)",
+            log_msg(LOG_INFO, CAT_WAIT, w->id, "%s, %s kilidini bekliyor (sahibi: %s)",
                     w->id, b->name, h >= 0 ? w->app->workers[h].id : "-");
         }
         dd_set_state(w->idx, TS_WAIT_LOCK, b->idx);
@@ -71,7 +71,7 @@ int sync_lock(worker_t *w, buffer_t *b, int abortable)
         note_block(w, waited);
     }
     dd_lock_acquired(w->idx, b->idx);
-    log_msg(LOG_SYNC, CAT_LOCK, w->id, "%s, %s kilidini aldı", w->id, b->name);
+    log_msg(LOG_INFO, CAT_LOCK, w->id, "%s, %s kilidini aldı", w->id, b->name);
     return SYNC_OK;
 }
 
@@ -80,7 +80,7 @@ void sync_unlock(worker_t *w, buffer_t *b)
     /* unlock'tan önce logluyoruz, yoksa sonraki sahibin "aldı" satırı
      * bizim "bıraktı" satırımızdan önce düşebiliyor */
     dd_lock_released(w->idx, b->idx);
-    log_msg(LOG_SYNC, CAT_LOCK, w->id, "%s, %s kilidini bıraktı", w->id, b->name);
+    log_msg(LOG_INFO, CAT_LOCK, w->id, "%s, %s kilidini bıraktı", w->id, b->name);
     pthread_mutex_unlock(&b->mutex);
 }
 

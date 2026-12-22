@@ -35,7 +35,7 @@ static void usage(const char *prog)
     fprintf(stderr,
             "Kullanım: %s <yapilandirma.conf> [seçenekler]\n"
             "  -q          terminale yalnızca özet, uyarı ve kilitlenme olaylarını bas\n"
-            "  -v          kilit/semafor olayları dahil her şeyi terminale bas\n"
+            "  -v          semafor ayrıntıları dahil her şeyi terminale bas\n"
             "  -l DOSYA    ayrıntılı log dosyası (varsayılan: logs/<ad>.log)\n"
             "  -L SEVİYE   dosyaya yazılacak en düşük seviye: sync (varsayılan), info, note, off\n"
             "  -o DİZİN    sonuç dizini (varsayılan: results)\n"

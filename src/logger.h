@@ -9,8 +9,8 @@
 
 /* küçükten büyüğe */
 typedef enum {
-    LOG_SYNC = 0,   /* kilit aldı/bıraktı, sem bekleme */
-    LOG_INFO = 1,   /* üretim, tüketim, dolu/boş */
+    LOG_SYNC = 0,   /* sem_wait / sem_post ayrıntıları */
+    LOG_INFO = 1,   /* üretim, tüketim, kilit aldı/bıraktı, dolu/boş */
     LOG_NOTE = 2,
     LOG_WARN = 3,
     LOG_ALERT = 4,  /* deadlock */

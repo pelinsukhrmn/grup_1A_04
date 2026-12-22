@@ -39,7 +39,7 @@ kısa çalışma zamanı testlerini çalıştırır (toplam yaklaşık 50 s).
 ```
 ./producer_consumer <yapilandirma.conf> [-q|-v] [-l log] [-L seviye] [-o dizin] [-n ad] [--check]
   -q          terminale yalnızca özet, uyarı ve kilitlenme olaylarını bas
-  -v          kilit/semafor olayları dahil her şeyi terminale bas
+  -v          semafor ayrıntıları dahil her şeyi terminale bas
   -l DOSYA    ayrıntılı log dosyası (varsayılan: logs/<ad>.log)
   -L SEVİYE   dosyaya yazılacak en düşük seviye: sync (varsayılan), info, note, off
   -o DİZİN    sonuç dizini (varsayılan: results)
@@ -47,9 +47,10 @@ kısa çalışma zamanı testlerini çalıştırır (toplam yaklaşık 50 s).
   --check     yalnızca config'i doğrula ve çık
 ```
 
-Terminale normalde üretim, tüketim ve tampon dolu/boş olayları basılıyor. `P1, A kilidini
-aldı` gibi kilit ve semafor satırları her zaman log dosyasına gidiyor, terminalde görmek
-için `-v` gerekiyor. Yüksek yükte saniyede on binlerce kilit olayı çıktığı için böyle ayırdık.
+Terminale varsayılan olarak üretim, tüketim, tampon dolu/boş ve `P1, A kilidini aldı` / `bıraktı`
+gibi kilit olayları basılıyor. Semaforların `sem_wait` / `sem_post` ayrıntıları ise her zaman log
+dosyasına gidiyor, terminalde de görmek için `-v` gerekiyor. Uzun deney koşularında terminalin
+akışını hafif tutmak için deney betiği `-q` seçeneğiyle çalışıyor.
 
 ## Config dosyası
 
