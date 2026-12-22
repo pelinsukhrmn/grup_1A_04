@@ -185,9 +185,9 @@ void metrics_report(app_t *app, FILE *out)
         fprintf(out, "İlk kilitlenme anı       : %.3f s\n", d.first_deadlock_s);
         fprintf(out, "Ortalama tespit gecikmesi: %.1f ms (en fazla %.1f ms)\n",
                 d.detect_latency_ns / 1e6 / (double)d.deadlocks, d.max_detect_latency_ns / 1e6);
-        double pct = 100.0 * d.deadlocked_s / T;
+        double dl_pct = 100.0 * d.deadlocked_s / T;
         fprintf(out, "Kilitli geçen süre       : %.3f s (çalışma süresinin %%%.1f'%s)\n", d.deadlocked_s,
-                pct, pct_suffix(pct));
+                dl_pct, pct_suffix(dl_pct));
     }
     fprintf(out, "Kurtarma (kurban seçimi) : %llu, geri alınan işlem: %llu\n",
             (unsigned long long)d.recoveries, (unsigned long long)a.aborted);
@@ -268,11 +268,11 @@ int metrics_append_summary(app_t *app, const char *path)
     dd_get_stats(&d);
     double T = app->wall_s > 0 ? app->wall_s : 1e-9;
     if (need_header)
-        fprintf(f, "deney,mod,kurtarma,sure_s,uretici,tuketici,uretilen,tuketilen,son_tuketim,aktarilan,"
+        fprintf(f, "deney,mod,kurtarma_acik,sure_s,uretici,tuketici,uretilen,tuketilen,son_tuketim,aktarilan,"
                    "uretim_verim,tuketim_verim,son_tuketim_verim,ort_bosyer_bekleme_ms,ort_oge_bekleme_ms,"
                    "ort_kilit_bekleme_ms,kilit_mesgul_yuzde,ort_oge_tamponda_ms,ort_bloke_yuzde,"
                    "uretici_bloke_yuzde,tuketici_bloke_yuzde,cpu_s,cpu_yuzde_tek_cekirdek,deadlock,"
-                   "deadlock_dakika,kurtarma,geri_alinan,ort_tespit_ms,kilitli_sure_s,tutarli\n");
+                   "deadlock_dakika,kurtarma_sayisi,geri_alinan,ort_tespit_ms,kilitli_sure_s,tutarli\n");
     fprintf(f, "%s,%s,%d,%.3f,%d,%d,%llu,%llu,%llu,%llu,%.3f,%.3f,%.3f,%.4f,%.4f,%.5f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%llu,%.3f,%llu,%llu,%.2f,%.3f,%d\n",
             app->run_name, lock_mode_name(app->cfg.mode), app->cfg.recovery, app->wall_s,
             config_count_kind(&app->cfg, KIND_PRODUCER), config_count_kind(&app->cfg, KIND_CONSUMER),

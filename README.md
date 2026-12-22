@@ -234,9 +234,9 @@ başlatmak gerekiyor.
 
 ## Varsayımlar
 
-Ödevdeki örnekte `B>C3>A` var ama `C3:...` satırı yok. Ayrıştırıcımız eksik süreyi sessizce
-doldurmak yerine hata verdiği için `config/default.conf`'a `C3:2` ekledik; diğer
-thread'lerin 2–3 ms olmasına bakarak 2 ms seçtik.
+Ödevdeki örnek kutunun görselinde en alttaki `C3:2` satırı kutudan taşmış olsa da PDF metin
+katmanında yer alıyor. Ayrıştırıcımız her iş parçacığı için zamanlama satırını zorunlu
+tuttuğundan `config/default.conf` dosyasında `C3:2` satırı eksiksiz biçimde bulunuyor.
 
 Tüketici öğeyi aldıktan sonra verilen süre kadar uyuyor (hesaplamayı simüle etmek için),
 tampon boşsa bekleme bu süreye ekleniyor. Üretici de her eklemeden sonra aralık kadar
