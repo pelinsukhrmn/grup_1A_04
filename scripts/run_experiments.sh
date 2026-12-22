@@ -9,6 +9,7 @@
 #
 # Her deney için üretilen dosyalar:
 #   results/<ad>_terminal.txt : terminal çıktısı (-q: özet, uyarı, kilitlenme)
+#   results/<ad>_olaylar.txt  : logun ilk 400 satırı (üretim, tüketim, kilit olayları)
 #   results/<ad>_metrics.txt  : ölçüm raporu
 #   results/<ad>_threads.csv  : iş parçacığı bazlı ölçümler
 #   results/summary.csv       : tüm deneylerin tek satırlık özetleri
@@ -26,6 +27,7 @@ run() {
     "$BIN" "$@" -q -n "$name" -l "logs/$name.log" > "results/${name}_terminal.txt" 2>&1
     echo "çıkış kodu: $?"
     grep -E "Ölçülen süre|Tüketilen öğe|Tespit edilen kilitlenme|^BAŞARILI|^BAŞARISIZ" "results/${name}_terminal.txt" | cut -c1-110
+    [ -s "logs/$name.log" ] && head -n 400 "logs/$name.log" > "results/${name}_olaylar.txt"
     gzip -f "logs/$name.log"
 }
 

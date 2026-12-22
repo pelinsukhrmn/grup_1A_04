@@ -1,5 +1,5 @@
 /*
- * sync.c - loglayan ve ölçen mutex/semafor sarmalayıcıları
+ * sync.c - mutex ve semafor fonksiyonları, üstüne log ve süre ölçümü ekli
  */
 #include "sync.h"
 #include "deadlock_detector.h"
@@ -16,17 +16,21 @@
 #define LOCK_POLL_MS 20
 #define SEM_POLL_MS  50
 
+/* süre bitti mi? */
 static int stopping(worker_t *w)
 {
     return atomic_load(&w->app->stop);
 }
 
+/* en uzun beklemeyi tut */
 static void note_block(worker_t *w, int64_t waited)
 {
     if (waited > w->st.max_block_ns)
         w->st.max_block_ns = waited;
 }
 
+/* kilidi al, doluysa bekle.
+ * SYNC_OK: aldık, SYNC_STOP: süre bitti, SYNC_ABORT: kurban seçildik */
 int sync_lock(worker_t *w, buffer_t *b, int abortable)
 {
     w->st.lock_ops++;
@@ -75,6 +79,7 @@ int sync_lock(worker_t *w, buffer_t *b, int abortable)
     return SYNC_OK;
 }
 
+/* önce defterden siliyoruz ki dedektör kilidi hâlâ bizde sanmasın */
 void sync_unlock(worker_t *w, buffer_t *b)
 {
     /* unlock'tan önce logluyoruz, yoksa sonraki sahibin "aldı" satırı
@@ -89,6 +94,7 @@ static int sem_wait_tracked(worker_t *w, buffer_t *b, sem_t *sem, const char *se
                             thread_state_t st, uint64_t *waits, int64_t *wait_ns)
 {
     int which = (st == TS_WAIT_SLOT) ? DD_SEM_SLOT : DD_SEM_ITEM;
+    /* müsaitse hiç bekleme */
     if (sem_trywait(sem) == 0) {
         dd_sem_taken(b->idx, which);
         log_msg(LOG_SYNC, CAT_SEM, w->id, "%s, sem_wait(%s.%s) -> hemen geçti",
@@ -120,7 +126,7 @@ static int sem_wait_tracked(worker_t *w, buffer_t *b, sem_t *sem, const char *se
             result = SYNC_STOP;
             break;
         }
-        /* tampon kilitlenmesinde dedektör boş yer bekleyen bir aktarıcıyı kurban seçebilir */
+        /* dedektör bizi kurban seçmiş olabilir */
         if (st == TS_WAIT_SLOT && dd_take_abort(w->idx)) {
             result = SYNC_ABORT;
             break;
@@ -129,7 +135,7 @@ static int sem_wait_tracked(worker_t *w, buffer_t *b, sem_t *sem, const char *se
     int64_t waited = now_ns() - t0;
     *wait_ns += waited;
     note_block(w, waited);
-    /* jetonu aldığımızı ve beklemenin bittiğini deftere tek adımda yaz */
+    /* dedektör arada yakalamasın diye ikisini birlikte yazıyoruz */
     dd_wait_done(w->idx, b->idx, which, result == SYNC_OK);
     if (result == SYNC_OK)
         log_msg(LOG_SYNC, CAT_SEM, w->id, "%s, sem_wait(%s.%s) -> %.3f ms bekledikten sonra geçti",
@@ -137,6 +143,7 @@ static int sem_wait_tracked(worker_t *w, buffer_t *b, sem_t *sem, const char *se
     return result;
 }
 
+/* boş yer bekle */
 int sync_wait_slot(worker_t *w, buffer_t *b)
 {
     w->st.slot_ops++;
@@ -144,6 +151,7 @@ int sync_wait_slot(worker_t *w, buffer_t *b)
                             &w->st.slot_waits, &w->st.slot_wait_ns);
 }
 
+/* öğe bekle */
 int sync_wait_item(worker_t *w, buffer_t *b)
 {
     w->st.item_ops++;
@@ -151,6 +159,7 @@ int sync_wait_item(worker_t *w, buffer_t *b)
                             &w->st.item_waits, &w->st.item_wait_ns);
 }
 
+/* bir yer boşaldı */
 void sync_post_slot(worker_t *w, buffer_t *b)
 {
     log_msg(LOG_SYNC, CAT_SEM, w->id, "%s, sem_post(%s.bos_yer)", w->id, b->name);
@@ -158,6 +167,7 @@ void sync_post_slot(worker_t *w, buffer_t *b)
     sem_post(&b->empty_slots);
 }
 
+/* bir öğe eklendi */
 void sync_post_item(worker_t *w, buffer_t *b)
 {
     log_msg(LOG_SYNC, CAT_SEM, w->id, "%s, sem_post(%s.dolu_yer)", w->id, b->name);
@@ -165,6 +175,7 @@ void sync_post_item(worker_t *w, buffer_t *b)
     sem_post(&b->full_slots);
 }
 
+/* uyurken durumu da yazıyoruz ki dedektör bekliyor sanmasın */
 void sync_sleep(worker_t *w, int ms)
 {
     if (ms <= 0)

@@ -48,12 +48,11 @@ int dd_init(struct app *app);
 void dd_set_state(int tid, thread_state_t st, int res);
 void dd_lock_acquired(int tid, int buf);
 void dd_lock_released(int tid, int buf);
-int  dd_lock_holder(int buf);          /* kilidi tutan iş parçacığı, yoksa -1 */
+int  dd_lock_holder(int buf);          /* kilit kimde, yoksa -1 */
 int  dd_take_abort(int tid);           /* istek varsa 1 döner, temizler */
 
-/* Semafor jetonu muhasebesi. sem: DD_SEM_ITEM (dolu_yer) ya da DD_SEM_SLOT (bos_yer).
- * Dedektör bunlarla "semaforu geçmiş ama defteri henüz güncellememiş" thread'leri
- * fark ediyor; yoksa böyle bir thread anlık görüntüde bekliyor görünebilir. */
+/* semafor sayaçları. sem: DD_SEM_ITEM (dolu_yer) ya da DD_SEM_SLOT (bos_yer).
+ * semaforu geçip deftere henüz yazmamış thread'i bekliyor sanmamak için */
 #define DD_SEM_ITEM 0
 #define DD_SEM_SLOT 1
 void dd_sem_posting(int buf, int sem);                  /* sem_post'tan hemen önce */

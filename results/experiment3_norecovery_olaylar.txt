@@ -1,0 +1,257 @@
+[2026-12-21 16:37:37.689] [+   0.000s] [MAIN    ] [SISTEM  ] Başlatılıyor: config/experiment3_norecovery.conf, 60 s, log: logs/experiment3_norecovery.log
+[2026-12-21 16:37:37.689] [+   0.000s] [P1      ] [SISTEM  ] Üretici P1 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:37:37.689] [+   0.000s] [P1      ] [URETIM  ] P1, 487 değerini üretti (#1)
+[2026-12-21 16:37:37.689] [+   0.000s] [P1      ] [SEMAFOR ] P1, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:37:37.689] [+   0.000s] [P1      ] [KILIT   ] P1, A kilidini aldı
+[2026-12-21 16:37:37.689] [+   0.000s] [P1      ] [TAMPON  ] P1, 487 değerini A tamponuna ekledi (doluluk 1/5)
+[2026-12-21 16:37:37.689] [+   0.000s] [P1      ] [KILIT   ] P1, A kilidini bıraktı
+[2026-12-21 16:37:37.689] [+   0.000s] [P1      ] [SEMAFOR ] P1, sem_post(A.dolu_yer)
+[2026-12-21 16:37:37.689] [+   0.000s] [P2      ] [SISTEM  ] Üretici P2 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:37:37.689] [+   0.000s] [P2      ] [URETIM  ] P2, 748 değerini üretti (#1)
+[2026-12-21 16:37:37.689] [+   0.000s] [P2      ] [SEMAFOR ] P2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:37:37.689] [+   0.000s] [P2      ] [KILIT   ] P2, A kilidini aldı
+[2026-12-21 16:37:37.689] [+   0.000s] [P2      ] [TAMPON  ] P2, 748 değerini A tamponuna ekledi (doluluk 2/5)
+[2026-12-21 16:37:37.689] [+   0.000s] [P2      ] [KILIT   ] P2, A kilidini bıraktı
+[2026-12-21 16:37:37.689] [+   0.000s] [P2      ] [SEMAFOR ] P2, sem_post(A.dolu_yer)
+[2026-12-21 16:37:37.689] [+   0.000s] [P3      ] [SISTEM  ] Üretici P3 başladı: B tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:37:37.689] [+   0.000s] [P3      ] [URETIM  ] P3, 588 değerini üretti (#1)
+[2026-12-21 16:37:37.689] [+   0.000s] [P3      ] [SEMAFOR ] P3, sem_wait(B.bos_yer) -> hemen geçti
+[2026-12-21 16:37:37.689] [+   0.000s] [P3      ] [KILIT   ] P3, B kilidini aldı
+[2026-12-21 16:37:37.689] [+   0.000s] [P3      ] [TAMPON  ] P3, 588 değerini B tamponuna ekledi (doluluk 1/5)
+[2026-12-21 16:37:37.689] [+   0.000s] [P3      ] [KILIT   ] P3, B kilidini bıraktı
+[2026-12-21 16:37:37.689] [+   0.000s] [P3      ] [SEMAFOR ] P3, sem_post(B.dolu_yer)
+[2026-12-21 16:37:37.689] [+   0.000s] [P4      ] [SISTEM  ] Üretici P4 başladı: B tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:37:37.689] [+   0.000s] [P4      ] [URETIM  ] P4, 850 değerini üretti (#1)
+[2026-12-21 16:37:37.689] [+   0.000s] [P4      ] [SEMAFOR ] P4, sem_wait(B.bos_yer) -> hemen geçti
+[2026-12-21 16:37:37.689] [+   0.000s] [P4      ] [KILIT   ] P4, B kilidini aldı
+[2026-12-21 16:37:37.689] [+   0.000s] [P4      ] [TAMPON  ] P4, 850 değerini B tamponuna ekledi (doluluk 2/5)
+[2026-12-21 16:37:37.689] [+   0.000s] [P4      ] [KILIT   ] P4, B kilidini bıraktı
+[2026-12-21 16:37:37.689] [+   0.000s] [P4      ] [SEMAFOR ] P4, sem_post(B.dolu_yer)
+[2026-12-21 16:37:37.689] [+   0.000s] [C1      ] [SISTEM  ] Tüketici C1 başladı: A -> B aktarır, işlem 10 ms, yol: nested
+[2026-12-21 16:37:37.689] [+   0.000s] [C1      ] [SEMAFOR ] C1, sem_wait(A.dolu_yer) -> hemen geçti
+[2026-12-21 16:37:37.689] [+   0.000s] [C1      ] [SEMAFOR ] C1, sem_wait(B.bos_yer) -> hemen geçti
+[2026-12-21 16:37:37.689] [+   0.000s] [C1      ] [KILIT   ] C1, A kilidini aldı
+[2026-12-21 16:37:37.689] [+   0.000s] [C2      ] [SISTEM  ] Tüketici C2 başladı: B -> A aktarır, işlem 10 ms, yol: nested
+[2026-12-21 16:37:37.689] [+   0.000s] [C2      ] [SEMAFOR ] C2, sem_wait(B.dolu_yer) -> hemen geçti
+[2026-12-21 16:37:37.689] [+   0.000s] [C2      ] [SEMAFOR ] C2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:37:37.689] [+   0.000s] [C2      ] [KILIT   ] C2, B kilidini aldı
+[2026-12-21 16:37:37.689] [+   0.000s] [C3      ] [SISTEM  ] Tüketici C3 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:37:37.689] [+   0.000s] [C3      ] [SEMAFOR ] C3, sem_wait(A.dolu_yer) -> hemen geçti
+[2026-12-21 16:37:37.689] [+   0.000s] [C3      ] [BEKLEME ] C3, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:37:37.689] [+   0.000s] [C4      ] [SISTEM  ] Tüketici C4 başladı: B tüketir, işlem 10 ms
+[2026-12-21 16:37:37.689] [+   0.000s] [C4      ] [SEMAFOR ] C4, sem_wait(B.dolu_yer) -> hemen geçti
+[2026-12-21 16:37:37.689] [+   0.000s] [C4      ] [BEKLEME ] C4, B kilidini bekliyor (sahibi: C2)
+[2026-12-21 16:37:37.689] [+   0.000s] [C5      ] [SISTEM  ] Tüketici C5 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:37:37.689] [+   0.000s] [C5      ] [TAMPON  ] A tamponu BOŞ (0/5), C5 öğe bekliyor
+[2026-12-21 16:37:37.689] [+   0.001s] [DEDEKTOR] [DEADLOCK] Kilitlenme dedektörü başladı (bekleme grafiği analizi, periyot 100 ms)
+[2026-12-21 16:37:37.699] [+   0.010s] [P1      ] [URETIM  ] P1, 813 değerini üretti (#2)
+[2026-12-21 16:37:37.699] [+   0.010s] [P1      ] [SEMAFOR ] P1, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:37:37.699] [+   0.010s] [P1      ] [BEKLEME ] P1, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:37:37.699] [+   0.010s] [P3      ] [URETIM  ] P3, 110 değerini üretti (#2)
+[2026-12-21 16:37:37.699] [+   0.010s] [P3      ] [SEMAFOR ] P3, sem_wait(B.bos_yer) -> hemen geçti
+[2026-12-21 16:37:37.699] [+   0.010s] [P3      ] [BEKLEME ] P3, B kilidini bekliyor (sahibi: C2)
+[2026-12-21 16:37:37.699] [+   0.010s] [P2      ] [URETIM  ] P2, 742 değerini üretti (#2)
+[2026-12-21 16:37:37.699] [+   0.010s] [P2      ] [SEMAFOR ] P2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:37:37.699] [+   0.010s] [P2      ] [BEKLEME ] P2, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:37:37.699] [+   0.010s] [P4      ] [URETIM  ] P4, 601 değerini üretti (#2)
+[2026-12-21 16:37:37.699] [+   0.010s] [P4      ] [SEMAFOR ] P4, sem_wait(B.bos_yer) -> hemen geçti
+[2026-12-21 16:37:37.699] [+   0.010s] [P4      ] [BEKLEME ] P4, B kilidini bekliyor (sahibi: C2)
+[2026-12-21 16:37:37.699] [+   0.010s] [C1      ] [BEKLEME ] C1, B kilidini bekliyor (sahibi: C2)
+[2026-12-21 16:37:37.699] [+   0.010s] [C2      ] [BEKLEME ] C2, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:37:37.790] [+   0.101s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:37.790] [+   0.101s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:37.891] [+   0.202s] [DEDEKTOR] [DEADLOCK] !!! KİLİTLENME (DEADLOCK) TESPİT EDİLDİ #1  (t=0.202 s, tespit gecikmesi 192.0 ms)
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!! Döngüsel bekleme (kilit döngüsü): C1 -> C2 -> C1
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!!   C1: A kilidini TUTUYOR, B kilidini BEKLİYOR (sahibi C2), 0.19 s'dir
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!!   C2: B kilidini TUTUYOR, A kilidini BEKLİYOR (sahibi C1), 0.19 s'dir
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!! Kilitlenme nedeniyle bloke olan diğer iş parçacıkları (7): P1(A kilidi), P2(A kilidi), P3(B kilidi), P4(B kilidi), C3(A kilidi), C4(B kilidi), C5(A öğe)
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!! Bekleme grafiği kenarları: P1->C1 P2->C1 P3->C2 P4->C2 C1->C2 C2->C1 C3->C1 C4->C2 C5->P1 C5->P2 C5->C2
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!!   Kaynak A kilidi: sahibi C1, bekleyen 4 iş parçacığı (çekişme)
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!!   Kaynak B kilidi: sahibi C2, bekleyen 4 iş parçacığı (çekişme)
+[2026-12-21 16:37:37.891] [+   0.203s] [DEDEKTOR] [DEADLOCK] !!! Kurtarma kapalı (recovery:off): ilgili iş parçacıkları süre bitene kadar bloke kalacak
+[2026-12-21 16:37:38.806] [+   1.118s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:38.806] [+   1.118s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:39.828] [+   2.139s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:39.828] [+   2.139s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:40.844] [+   3.155s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:40.844] [+   3.155s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:41.860] [+   4.171s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:41.860] [+   4.171s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:42.706] [+   5.018s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:37:42.875] [+   5.186s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:42.875] [+   5.186s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:42.976] [+   5.287s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (5.3 s): 2 iş parçacığı döngüde
+[2026-12-21 16:37:43.892] [+   6.203s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:43.892] [+   6.203s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:44.905] [+   7.217s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:44.905] [+   7.217s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:45.920] [+   8.231s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:45.920] [+   8.231s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:46.940] [+   9.251s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:46.940] [+   9.251s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:47.724] [+  10.036s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:37:47.962] [+  10.274s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:47.962] [+  10.274s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:48.065] [+  10.376s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (10.4 s): 2 iş parçacığı döngüde
+[2026-12-21 16:37:48.979] [+  11.290s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:48.979] [+  11.290s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:49.996] [+  12.309s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:49.996] [+  12.309s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:51.017] [+  13.330s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:51.017] [+  13.330s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:52.038] [+  14.351s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:52.038] [+  14.351s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:52.693] [+  15.006s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:37:53.058] [+  15.371s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:53.058] [+  15.371s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:53.161] [+  15.474s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (15.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:37:54.081] [+  16.394s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:54.081] [+  16.394s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:55.104] [+  17.417s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:55.104] [+  17.417s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:56.128] [+  18.441s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:56.128] [+  18.441s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:57.149] [+  19.462s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:57.149] [+  19.462s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:57.717] [+  20.030s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:37:58.172] [+  20.485s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:58.172] [+  20.485s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:37:58.172] [+  20.485s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (20.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:37:59.194] [+  21.507s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:37:59.194] [+  21.507s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:00.217] [+  22.530s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:00.217] [+  22.530s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:01.240] [+  23.553s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:01.240] [+  23.553s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:02.264] [+  24.577s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:02.264] [+  24.577s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:02.689] [+  25.002s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:03.185] [+  25.498s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (25.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:03.287] [+  25.600s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:03.287] [+  25.600s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:04.310] [+  26.623s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:04.310] [+  26.623s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:05.331] [+  27.644s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:05.331] [+  27.644s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:06.350] [+  28.663s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:06.350] [+  28.663s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:07.372] [+  29.685s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:07.372] [+  29.685s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:07.713] [+  30.026s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:08.190] [+  30.503s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (30.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:08.395] [+  30.708s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:08.395] [+  30.708s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:09.417] [+  31.730s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:09.417] [+  31.730s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:10.440] [+  32.753s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:10.440] [+  32.753s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:11.464] [+  33.777s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:11.464] [+  33.777s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:12.486] [+  34.799s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:12.486] [+  34.799s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:12.689] [+  35.002s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:13.203] [+  35.516s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (35.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:13.510] [+  35.823s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:13.510] [+  35.823s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:14.533] [+  36.846s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:14.533] [+  36.846s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:15.556] [+  37.869s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:15.556] [+  37.869s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:16.579] [+  38.892s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:16.579] [+  38.892s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:17.603] [+  39.916s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:17.603] [+  39.916s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:17.715] [+  40.028s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:18.217] [+  40.530s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (40.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:18.627] [+  40.941s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:18.628] [+  40.941s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:19.647] [+  41.963s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:19.647] [+  41.963s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:20.672] [+  42.988s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:20.672] [+  42.988s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:21.696] [+  44.012s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:21.696] [+  44.012s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:22.687] [+  45.003s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:22.719] [+  45.035s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:22.719] [+  45.035s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:23.232] [+  45.548s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (45.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:23.743] [+  46.059s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:23.743] [+  46.059s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:24.766] [+  47.082s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:24.766] [+  47.082s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:25.785] [+  48.101s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:25.785] [+  48.101s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:26.809] [+  49.125s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:26.809] [+  49.125s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:27.710] [+  50.026s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:27.833] [+  50.148s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:27.833] [+  50.148s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:28.242] [+  50.558s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (50.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:28.856] [+  51.172s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:28.856] [+  51.172s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:29.878] [+  52.194s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:29.878] [+  52.194s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:30.899] [+  53.215s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:30.899] [+  53.215s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:31.919] [+  54.235s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:31.919] [+  54.235s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:32.731] [+  55.047s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:32.939] [+  55.255s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:32.939] [+  55.255s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:33.244] [+  55.560s] [DEDEKTOR] [DEADLOCK] UYARI: Kilitlenme #1 sürüyor (55.5 s): 2 iş parçacığı döngüde
+[2026-12-21 16:38:33.956] [+  56.272s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:33.956] [+  56.272s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:34.975] [+  57.291s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:34.975] [+  57.291s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:35.994] [+  58.310s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:35.994] [+  58.310s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:37.012] [+  59.327s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:38:37.012] [+  59.328s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:38:37.699] [+  60.015s] [MAIN    ] [METRIK  ] Durum: üretilen=4 tüketilen=0 doluluk: A=0/5 B=0/5
+[2026-12-21 16:38:37.699] [+  60.015s] [MAIN    ] [SISTEM  ] Süre doldu, iş parçacıklarına durma sinyali veriliyor
+[2026-12-21 16:38:37.702] [+  60.018s] [DEDEKTOR] [DEADLOCK] Kilitlenme sona erdi (program sonlandı), süre 60007.7 ms
+[2026-12-21 16:38:37.702] [+  60.018s] [DEDEKTOR] [DEADLOCK] Kilitlenme dedektörü durdu (587 tarama)
+[2026-12-21 16:38:37.704] [+  60.019s] [C4      ] [SEMAFOR ] C4, sem_post(B.dolu_yer)
+[2026-12-21 16:38:37.704] [+  60.019s] [C4      ] [SISTEM  ] Tüketici C4 sonlandı (0 öğe tüketildi)
+[2026-12-21 16:38:37.709] [+  60.024s] [C3      ] [SEMAFOR ] C3, sem_post(A.dolu_yer)
+[2026-12-21 16:38:37.709] [+  60.024s] [C3      ] [SISTEM  ] Tüketici C3 sonlandı (0 öğe tüketildi)
+[2026-12-21 16:38:37.709] [+  60.024s] [C5      ] [SEMAFOR ] C5, sem_wait(A.dolu_yer) -> 60023.973 ms bekledikten sonra geçti
+[2026-12-21 16:38:37.709] [+  60.024s] [C5      ] [BEKLEME ] C5, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:38:37.709] [+  60.024s] [C1      ] [KILIT   ] C1, A kilidini bıraktı
+[2026-12-21 16:38:37.709] [+  60.024s] [C1      ] [SEMAFOR ] C1, sem_post(A.dolu_yer)
+[2026-12-21 16:38:37.709] [+  60.024s] [C1      ] [SEMAFOR ] C1, sem_post(B.bos_yer)
+[2026-12-21 16:38:37.709] [+  60.024s] [C1      ] [SISTEM  ] Tüketici C1 sonlandı (0 öğe tüketildi)
+[2026-12-21 16:38:37.709] [+  60.024s] [P1      ] [KILIT   ] P1, A kilidini aldı
+[2026-12-21 16:38:37.709] [+  60.024s] [P1      ] [TAMPON  ] P1, 813 değerini A tamponuna ekledi (doluluk 3/5)
+[2026-12-21 16:38:37.709] [+  60.024s] [P1      ] [KILIT   ] P1, A kilidini bıraktı
+[2026-12-21 16:38:37.709] [+  60.025s] [P1      ] [SEMAFOR ] P1, sem_post(A.dolu_yer)
+[2026-12-21 16:38:37.709] [+  60.025s] [C2      ] [KILIT   ] C2, A kilidini aldı
+[2026-12-21 16:38:37.709] [+  60.025s] [C2      ] [TUKETIM ] C2, 588 değerini B tamponundan tüketti, işleyip 1177 olarak A tamponuna üretti (iki kilit tutularak)
+[2026-12-21 16:38:37.709] [+  60.025s] [C2      ] [KILIT   ] C2, A kilidini bıraktı
+[2026-12-21 16:38:37.709] [+  60.025s] [C2      ] [KILIT   ] C2, B kilidini bıraktı
+[2026-12-21 16:38:37.709] [+  60.025s] [C2      ] [SEMAFOR ] C2, sem_post(B.bos_yer)
+[2026-12-21 16:38:37.709] [+  60.025s] [C2      ] [SEMAFOR ] C2, sem_post(A.dolu_yer)
+[2026-12-21 16:38:37.709] [+  60.025s] [C2      ] [SISTEM  ] Tüketici C2 sonlandı (1 öğe tüketildi)
+[2026-12-21 16:38:37.709] [+  60.025s] [P3      ] [KILIT   ] P3, B kilidini aldı
+[2026-12-21 16:38:37.709] [+  60.025s] [P3      ] [TAMPON  ] P3, 110 değerini B tamponuna ekledi (doluluk 2/5)
+[2026-12-21 16:38:37.709] [+  60.025s] [P3      ] [KILIT   ] P3, B kilidini bıraktı
+[2026-12-21 16:38:37.709] [+  60.025s] [P3      ] [SEMAFOR ] P3, sem_post(B.dolu_yer)
+[2026-12-21 16:38:37.709] [+  60.025s] [P4      ] [KILIT   ] P4, B kilidini aldı
+[2026-12-21 16:38:37.709] [+  60.025s] [P4      ] [TAMPON  ] P4, 601 değerini B tamponuna ekledi (doluluk 3/5)
+[2026-12-21 16:38:37.709] [+  60.025s] [P4      ] [KILIT   ] P4, B kilidini bıraktı
+[2026-12-21 16:38:37.709] [+  60.025s] [P4      ] [SEMAFOR ] P4, sem_post(B.dolu_yer)
+[2026-12-21 16:38:37.709] [+  60.025s] [P2      ] [KILIT   ] P2, A kilidini aldı
+[2026-12-21 16:38:37.709] [+  60.025s] [P2      ] [TAMPON  ] P2, 742 değerini A tamponuna ekledi (doluluk 5/5)
+[2026-12-21 16:38:37.709] [+  60.025s] [P2      ] [KILIT   ] P2, A kilidini bıraktı
+[2026-12-21 16:38:37.709] [+  60.025s] [P2      ] [SEMAFOR ] P2, sem_post(A.dolu_yer)
+[2026-12-21 16:38:37.709] [+  60.025s] [C5      ] [KILIT   ] C5, A kilidini aldı
+[2026-12-21 16:38:37.709] [+  60.025s] [C5      ] [TAMPON  ] C5, 487 değerini A tamponundan aldı (doluluk 4/5)
+[2026-12-21 16:38:37.709] [+  60.025s] [C5      ] [KILIT   ] C5, A kilidini bıraktı
+[2026-12-21 16:38:37.709] [+  60.025s] [C5      ] [SEMAFOR ] C5, sem_post(A.bos_yer)
+[2026-12-21 16:38:37.709] [+  60.025s] [C5      ] [TUKETIM ] C5, 487 değerini tüketti (A tamponundan)
+[2026-12-21 16:38:37.719] [+  60.035s] [P1      ] [SISTEM  ] Üretici P1 sonlandı (2 öğe üretildi)
+[2026-12-21 16:38:37.719] [+  60.035s] [P2      ] [SISTEM  ] Üretici P2 sonlandı (2 öğe üretildi)
+[2026-12-21 16:38:37.719] [+  60.035s] [P3      ] [SISTEM  ] Üretici P3 sonlandı (2 öğe üretildi)
+[2026-12-21 16:38:37.719] [+  60.035s] [C5      ] [SISTEM  ] Tüketici C5 sonlandı (1 öğe tüketildi)
+[2026-12-21 16:38:37.719] [+  60.035s] [P4      ] [SISTEM  ] Üretici P4 sonlandı (2 öğe üretildi)
+[2026-12-21 16:38:37.719] [+  60.035s] [MAIN    ] [SISTEM  ] Tüm iş parçacıkları sonlandı (9/9 join edildi)

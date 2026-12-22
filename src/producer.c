@@ -9,6 +9,7 @@
 #include "common/context.h"
 #include "common/utils.h"
 
+/* üretici thread'i: üret, ekle, uyu, süre bitene kadar tekrarla */
 void *producer_thread(void *arg)
 {
     worker_t *w = (worker_t *)arg;
@@ -31,6 +32,7 @@ void *producer_thread(void *arg)
         it.t_insert_ns = 0;
         log_msg(LOG_INFO, CAT_PRODUCE, w->id, "%s, %d değerini üretti (#%u)", w->id, it.value, it.seq);
 
+        /* doluysa burada bekliyoruz */
         if (buffer_insert(w, out, &it) != SYNC_OK) {
             /* süre bitti, öğe tampona giremedi */
             w->st.lost_at_stop++;

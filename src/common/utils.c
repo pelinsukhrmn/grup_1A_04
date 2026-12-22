@@ -1,5 +1,5 @@
 /*
- * utils.c - Zaman ölçümü, uyku, rastgele sayı ve dosya yolu yardımcıları
+ * utils.c - zaman, uyku, rastgele sayı gibi ortak fonksiyonlar
  */
 #include "utils.h"
 
@@ -12,10 +12,10 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
-/* program başlangıç anı (main başında bir kez set edilir, sonra hep okunur) */
+/* programın başladığı an, main'de bir kere yazılıyor */
 static int64_t g_start_ns = 0;
 
-/* Sistem saati değişikliklerinden etkilenmeyen monotonik saat (nanosaniye) */
+/* nanosaniye. MONOTONIC çünkü sistem saati değişirse süreler bozulmasın */
 int64_t now_ns(void)
 {
     struct timespec ts;
@@ -23,19 +23,19 @@ int64_t now_ns(void)
     return (int64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec;
 }
 
-/* Programın başlangıç zamanını kaydeder; elapsed_s() buna göre hesaplanır */
+/* main'in başında çağrılıyor, elapsed_s buna göre hesaplıyor */
 void utils_mark_start(void)
 {
     g_start_ns = now_ns();
 }
 
-/* Program başladığından beri geçen süreyi saniye cinsinden döndürür */
+/* program başlayalı kaç saniye oldu */
 double elapsed_s(void)
 {
     return (double)(now_ns() - g_start_ns) / 1e9;
 }
 
-/* Log satırları için "YYYY-AA-GG SS:DD:SS.mmm" biçiminde duvar saati üretir */
+/* loglardaki saat, örn. 2026-12-21 14:03:22.123 */
 void wallclock_str(char *out, size_t len)
 {
     struct timespec ts;
@@ -43,10 +43,10 @@ void wallclock_str(char *out, size_t len)
     clock_gettime(CLOCK_REALTIME, &ts);
     time_t sec = ts.tv_sec;
 #ifdef _WIN32
-    /* MinGW'de localtime_r olmadığı için localtime_s kullanılır */
+    /* MinGW'de localtime_r yok */
     localtime_s(&tmv, &sec);
 #else
-    /* düz localtime thread-safe değildir */
+    /* localtime thread-safe değil, o yüzden _r'li olanı */
     localtime_r(&sec, &tmv);
 #endif
     char base[32];
@@ -54,7 +54,7 @@ void wallclock_str(char *out, size_t len)
     snprintf(out, len, "%s.%03ld", base, (long)(ts.tv_nsec / 1000000L));
 }
 
-/* Verilen milisaniye kadar uyur; sinyal (EINTR) gelirse kalan süreyi tamamlar */
+/* ms kadar uyur, sinyal gelip bölerse kalanını da uyur */
 void sleep_ms(int ms)
 {
     if (ms <= 0)
@@ -66,7 +66,7 @@ void sleep_ms(int ms)
         req = rem;
 }
 
-/* pthread_mutex_timedlock ve sem_timedwait için şimdiden ms ileri mutlak zaman */
+/* timedlock ve timedwait süre değil saat istiyor, şu an + ms hesaplıyoruz */
 void abs_timeout_ms(struct timespec *ts, int ms)
 {
     clock_gettime(CLOCK_REALTIME, ts);
@@ -78,11 +78,10 @@ void abs_timeout_ms(struct timespec *ts, int ms)
     }
 }
 
-/* Thread-safe rastgele sayı üreteci (Marsaglia xorshift32).
- * rand() paylaşılan global durum kullandığı için her thread kendi state'ini tutar. */
+/* xorshift32. rand() thread-safe olmadığı için her thread kendi state'ini tutuyor */
 uint32_t rng_next(uint32_t *state)
 {
-    /* xorshift32 durumu 0 olursa hep 0 üretir, o yüzden 0 gelirse sabit tohum ver */
+    /* state 0 olursa hep 0 üretiyor, o yüzden sabit bir sayı veriyoruz */
     uint32_t x = *state ? *state : 0x9E3779B9u;
     x ^= x << 13;
     x ^= x >> 17;
@@ -91,7 +90,7 @@ uint32_t rng_next(uint32_t *state)
     return x;
 }
 
-/* Metnin başındaki ve sonundaki boşluk karakterlerini yerinde temizler */
+/* baştaki ve sondaki boşlukları siler */
 char *str_trim(char *s)
 {
     while (*s && isspace((unsigned char)*s))
@@ -104,7 +103,7 @@ char *str_trim(char *s)
     return s;
 }
 
-/* Dizin yoksa oluşturur; zaten varsa da başarılı (0) döner */
+/* klasör yoksa açar, zaten varsa sorun değil */
 int ensure_dir(const char *path)
 {
 #ifdef _WIN32
@@ -117,8 +116,7 @@ int ensure_dir(const char *path)
     return -1;
 }
 
-/* Prosesin tüm thread'lerinin harcadığı toplam CPU süresi (user + kernel, saniye).
- * Uyuyan veya bloke olan thread'ler bu süreye eklenmez. */
+/* bütün thread'lerin toplam CPU süresi (saniye), uyurken geçen süre sayılmıyor */
 double process_cpu_s(void)
 {
     struct timespec ts;
@@ -127,7 +125,7 @@ double process_cpu_s(void)
     return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
 }
 
-/* Sistemdeki çevrimiçi mantıksal çekirdek sayısını döndürür */
+/* mantıksal çekirdek sayısı */
 int cpu_count(void)
 {
 #ifdef _WIN32
@@ -140,7 +138,7 @@ int cpu_count(void)
 #endif
 }
 
-/* Dosya yolundan uzantısız dosya adını çıkarır ("config/experiment1.conf" -> "experiment1") */
+/* config/experiment1.conf -> experiment1 */
 void path_basename_noext(const char *path, char *out, size_t len)
 {
     const char *base = path;

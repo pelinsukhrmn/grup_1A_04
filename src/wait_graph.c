@@ -1,13 +1,11 @@
 /*
- * wait_graph.c - Bekleme grafiği indirgeme, DFS döngü bulma ve Tarjan SCC
- *
- * Bu modül yalnızca verilen wg_graph_t anlık görüntüsü üzerinde çalışır;
- * hiçbir mutex tutmaz ve paylaşım durumuna doğrudan dokunmaz.
+ * wait_graph.c - bekleme grafiği: kim takılmış, döngü var mı
+ * Sadece dedektörün verdiği kopyayla çalışıyor, kilit almıyor.
  */
 #include "wait_graph.h"
 
-/* Bir thread'in takılı küme içindeki bekleme kenarlarını out dizisine yazar.
- * Kilit kenarı tekil (VE), tampon kenarları ise o tamponu besleyen/tüketen herkese (VEYA) gider. */
+/* tid kimleri bekliyor? kilit bekliyorsa tek kişi (kilidin sahibi),
+ * tampon bekliyorsa o tamponun karşı tarafındaki herkes */
 int wg_edges_of(const wg_graph_t *g, int tid, int lock_only, int *out)
 {
     int k = 0;
@@ -17,12 +15,12 @@ int wg_edges_of(const wg_graph_t *g, int tid, int lock_only, int *out)
         if (h >= 0 && h != tid && g->is_stuck[h] && !g->skip[h])
             out[k++] = h;
     } else if (!lock_only && e->state == TS_WAIT_ITEM) {
-        /* öğe bekleyen thread, ilgili tampona yazan herkesi bekliyor kabul edilir */
+        /* öğe bekliyor: bu tampona yazan herkes */
         for (int j = 0; j < g->n_threads; j++)
             if (j != tid && g->is_stuck[j] && !g->skip[j] && g->out_buf[j] == e->res)
                 out[k++] = j;
     } else if (!lock_only && e->state == TS_WAIT_SLOT) {
-        /* boş yer bekleyen thread, ilgili tampondan tüketen herkesi bekliyor kabul edilir */
+        /* yer bekliyor: bu tampondan alan herkes */
         for (int j = 0; j < g->n_threads; j++)
             if (j != tid && g->is_stuck[j] && !g->skip[j] && g->in_buf[j] == e->res)
                 out[k++] = j;
@@ -30,9 +28,9 @@ int wg_edges_of(const wg_graph_t *g, int tid, int lock_only, int *out)
     return k;
 }
 
-/* İndirgeme (reduction): ilerleyebilecek thread'leri değişiklik kalmayana kadar işaretler.
- * Kilit bekleyen yalnızca sahibi ilerleyebilirse, tampon bekleyen ise karşı taraftan en az
- * bir thread ilerleyebilirse (veya semafor/inflight jeton varsa) kurtulabilir. */
+/* kim ilerleyebilir? önce beklemeyenleri işaretle, sonra onların kurtarabileceklerini,
+ * değişiklik kalmayana kadar devam. kilit bekleyene sahibi lazım, tampon bekleyene
+ * karşı taraftan bir kişi yetiyor. işaretlenmeyenler takılmış demek */
 void wg_reduce(wg_graph_t *g)
 {
     for (int i = 0; i < g->n_threads; i++) {
@@ -73,11 +71,11 @@ void wg_reduce(wg_graph_t *g)
         g->is_stuck[i] = wg_is_waiting(g->snap[i].state) && !g->can_progress[i];
 }
 
-/* Üç renkli DFS ile geri kenar (döngü) arar; bulursa cycle dizisine yazıp uzunluğu döner */
+/* DFS ile döngü ara, bulursa cycle'a yazıp uzunluğunu döner */
 static int dfs_cycle(const wg_graph_t *g, int u, int lock_only, int *color,
                      int *path, int *depth, int *cycle)
 {
-    color[u] = 1;               /* gri: aktif arama yolunda */
+    color[u] = 1;               /* gri: şu an yolun üstünde */
     path[(*depth)++] = u;
 
     int neighbors[MAX_THREADS];
@@ -101,11 +99,11 @@ static int dfs_cycle(const wg_graph_t *g, int u, int lock_only, int *color,
     }
 
     (*depth)--;
-    color[u] = 2;               /* siyah: bu düğümden döngü çıkmadı */
+    color[u] = 2;               /* siyah: buradan döngü çıkmadı */
     return 0;
 }
 
-/* Aktif (skip edilmemiş) takılı düğümler üzerinde ilk döngüyü bulur */
+/* takılanlar arasında ilk döngüyü bul */
 int wg_find_cycle(const wg_graph_t *g, int lock_only, int *cycle)
 {
     int color[MAX_THREADS] = {0};
@@ -121,7 +119,7 @@ int wg_find_cycle(const wg_graph_t *g, int lock_only, int *cycle)
     return 0;
 }
 
-/* from thread'i bekleme grafiğinde target kümesindeki herhangi bir thread'e ulaşıyor mu? */
+/* from, bekleye bekleye target'takilerden birine ulaşıyor mu? */
 int wg_reaches(const wg_graph_t *g, int from, const int *target)
 {
     int seen[MAX_THREADS] = {0};
@@ -147,7 +145,7 @@ int wg_reaches(const wg_graph_t *g, int from, const int *target)
     return 0;
 }
 
-/* Tarjan güçlü bağlı bileşen (SCC) durumu */
+/* Tarjan algoritması için gerekenler */
 typedef struct {
     int index[MAX_THREADS];
     int low[MAX_THREADS];
@@ -158,7 +156,7 @@ typedef struct {
     int n_comp;
 } tarjan_t;
 
-/* Tarjan özyinelemeli ziyaret adımı */
+/* Tarjan'ın recursive kısmı */
 static void tarjan_visit(const wg_graph_t *g, int v, tarjan_t *t, int *comp)
 {
     t->index[v] = t->low[v] = t->counter++;
@@ -189,7 +187,8 @@ static void tarjan_visit(const wg_graph_t *g, int v, tarjan_t *t, int *comp)
     }
 }
 
-/* Takılı kümenin güçlü bağlı bileşenlerini bulur; comp[i] bileşen no (takılı değilse -1) */
+/* birbirini karşılıklı bekleyen grupları bulur (SCC).
+ * comp[i] grup numarası, takılı değilse -1 */
 int wg_find_sccs(const wg_graph_t *g, int *comp)
 {
     tarjan_t t;

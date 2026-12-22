@@ -20,6 +20,7 @@ static unsigned long long g_lines = 0;
 /* 1 MB tampon, her satırda diske yazınca ölçümler bozuluyordu */
 static char *g_file_buf = NULL;
 
+/* satırdaki [KILIT] gibi etiketler */
 static const char *cat_name(log_cat_t c)
 {
     switch (c) {
@@ -36,6 +37,7 @@ static const char *cat_name(log_cat_t c)
     return "?";
 }
 
+/* log dosyasını açar, açamazsa -1 */
 int log_init(const char *file_path, log_level_t console_level, log_level_t file_level)
 {
     g_console_level = console_level;
@@ -51,11 +53,13 @@ int log_init(const char *file_path, log_level_t console_level, log_level_t file_
     return 0;
 }
 
+/* bu mesaj bir yere yazılacak mı? */
 int log_enabled(log_level_t level)
 {
     return level >= g_console_level || (g_log_file && level >= g_file_level);
 }
 
+/* mesajı saatle birlikte terminale ve/veya dosyaya yazar */
 void log_msg(log_level_t level, log_cat_t cat, const char *who, const char *fmt, ...)
 {
     int to_console = level >= g_console_level;
@@ -95,6 +99,7 @@ void log_msg(log_level_t level, log_cat_t cat, const char *who, const char *fmt,
     pthread_mutex_unlock(&g_log_mutex);
 }
 
+/* toplam satır sayısı */
 unsigned long long log_line_count(void)
 {
     pthread_mutex_lock(&g_log_mutex);
@@ -103,6 +108,7 @@ unsigned long long log_line_count(void)
     return n;
 }
 
+/* kalanları diske yaz, dosyayı kapat */
 void log_close(void)
 {
     pthread_mutex_lock(&g_log_mutex);

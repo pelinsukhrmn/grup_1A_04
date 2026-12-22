@@ -1,8 +1,6 @@
 /*
- * metrics.c - Performans metriklerinin hesaplanması ve raporlanması
- *
- * Tüm fonksiyonlar thread'ler pthread_join ile toplandıktan sonra çağrılır,
- * bu yüzden burada ek bir kilit gerekmez.
+ * metrics.c - sonuçları hesaplar ve yazar
+ * Hepsi join'den sonra çağrılıyor, o yüzden kilit yok.
  */
 #include "metrics.h"
 #include "deadlock_detector.h"
@@ -12,7 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* "%93.2'si" gibi yüzdelerde sondaki rakamın okunuşuna göre Türkçe iyelik eki seçer */
+/* %93.2'si, %50.0'ı gibi ekler için */
 static const char *pct_suffix(double pct)
 {
     static const char *ek[10] = {"ı", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"};
@@ -22,41 +20,41 @@ static const char *pct_suffix(double pct)
     return (last >= '0' && last <= '9') ? ek[last - '0'] : "i";
 }
 
-/* Tüm iş parçacıklarının sayaçlarını tek yapıda toplamak için ara özet */
+/* bütün thread'lerin toplamı */
 typedef struct {
     uint64_t produced;
     uint64_t consumed;
     uint64_t forwarded;
-    uint64_t sink_consumed;     /* sadece çıkış tamponu olmayan son tüketiciler */
+    uint64_t sink_consumed;     /* sadece son tüketiciler (çıkışı olmayanlar) */
     uint64_t aborted;
     uint64_t dropped;
     uint64_t lost;
 
-    /* üreticilerin boş yer beklemeleri */
+    /* üretici boş yer beklemesi */
     uint64_t p_slot_ops;
     uint64_t p_slot_waits;
     int64_t  p_slot_ns;
 
-    /* tüketicilerin öğe beklemeleri */
+    /* tüketici öğe beklemesi */
     uint64_t c_item_ops;
     uint64_t c_item_waits;
     int64_t  c_item_ns;
 
-    /* aktarıcı tüketicilerin çıkış tamponunda boş yer beklemeleri */
+    /* aktarıcının çıkışta yer beklemesi */
     uint64_t f_slot_ops;
     uint64_t f_slot_waits;
     int64_t  f_slot_ns;
 
-    /* mutex kilit beklemeleri ve çekişme */
+    /* kilit beklemeleri */
     uint64_t lock_ops;
     uint64_t lock_cont;
     int64_t  lock_ns;
 
-    /* öğelerin tamponda geçirdiği toplam süre */
+    /* öğelerin tamponda durduğu süre */
     int64_t  age_ns;
     uint64_t age_n;
 
-    /* bloke olma yüzdeleri ve en uzun tekil bekleme */
+    /* bloke yüzdeleri ve en uzun bekleme */
     double   blocked_pct_sum;
     double   blocked_pct_max;
     double   p_blocked_pct;
@@ -67,25 +65,25 @@ typedef struct {
     int64_t  max_block_ns;
 } agg_t;
 
-/* Bir thread'in tüm bekleme türlerinde harcadığı toplam süre (nanosaniye) */
+/* thread toplam ne kadar bekledi (ns) */
 static int64_t blocked_ns(const thread_stats_t *s)
 {
     return s->slot_wait_ns + s->item_wait_ns + s->lock_wait_ns;
 }
 
-/* Yüzde hesabı (payda 0 ise 0 döner) */
+/* yüzde, 0'a bölme olmasın diye kontrollü */
 static double pct(int64_t part, int64_t whole)
 {
     return whole > 0 ? 100.0 * (double)part / (double)whole : 0.0;
 }
 
-/* Nanosaniye toplamını işlem sayısına bölüp milisaniye ortalamasını verir */
+/* toplam ns / işlem sayısı, ms olarak */
 static double avg_ms(int64_t ns, uint64_t n)
 {
     return n ? (double)ns / (double)n / 1e6 : 0.0;
 }
 
-/* Bütün worker'ların kendi istatistiklerini tek bir agg_t özetinde birleştirir */
+/* hepsini tek struct'ta topla */
 static void aggregate(const app_t *app, agg_t *a)
 {
     memset(a, 0, sizeof *a);
@@ -138,7 +136,7 @@ static void aggregate(const app_t *app, agg_t *a)
     }
 }
 
-/* Tamponun çalışma boyunca zaman ağırlıklı ortalama doluluğunu hesaplar */
+/* tampon ortalama ne kadar doluydu */
 static double avg_occupancy(const buffer_t *b, int64_t end_ns)
 {
     int64_t integral = b->occ_integral + (int64_t)b->count * (end_ns - b->last_change_ns);
@@ -146,7 +144,7 @@ static double avg_occupancy(const buffer_t *b, int64_t end_ns)
     return span > 0 ? (double)integral / (double)span : 0.0;
 }
 
-/* 1. bölüm: üretim, tüketim, son tüketim ve aktarım verimleri */
+/* 1) verim */
 static void print_throughput(FILE *out, const agg_t *a, double wall_s)
 {
     fprintf(out, "\n--- 1) VERİM (THROUGHPUT) ---\n");
@@ -161,7 +159,7 @@ static void print_throughput(FILE *out, const agg_t *a, double wall_s)
     fprintf(out, "Süre sonunda yerleştirilemeyen öğe: %llu\n", (unsigned long long)a->lost);
 }
 
-/* 2. bölüm: boş yer, öğe, kilit ve öğe tamponda kalma süreleri */
+/* 2) bekleme süreleri */
 static void print_waits(FILE *out, const agg_t *a)
 {
     fprintf(out, "\n--- 2) ORTALAMA BEKLEME SÜRELERİ ---\n");
@@ -187,7 +185,7 @@ static void print_waits(FILE *out, const agg_t *a)
             avg_ms(a->age_ns, a->age_n), (unsigned long long)a->age_n);
 }
 
-/* 3. ve 4. bölümler: CPU kullanımı ile thread bazlı bloke olma tablosu */
+/* 3) CPU ve 4) bloke süreleri tablosu */
 static void print_cpu_and_threads(FILE *out, const app_t *app, const agg_t *a, double wall_s)
 {
     fprintf(out, "\n--- 3) CPU KULLANIMI ---\n");
@@ -228,7 +226,7 @@ static void print_cpu_and_threads(FILE *out, const app_t *app, const agg_t *a, d
     }
 }
 
-/* 5. bölüm: dedektörün tespit ettiği kilitlenme, gecikme ve kurtarma istatistikleri */
+/* 5) deadlock sayıları */
 static void print_deadlock_stats(FILE *out, const agg_t *a, const dd_stats_t *d, double wall_s)
 {
     fprintf(out, "\n--- 5) KİLİTLENME (DEADLOCK) ---\n");
@@ -253,7 +251,7 @@ static void print_deadlock_stats(FILE *out, const agg_t *a, const dd_stats_t *d,
             (unsigned long long)d->scans, d->scans ? d->scan_ns / 1e3 / (double)d->scans : 0.0);
 }
 
-/* 6. bölüm: tampon dolulukları ve kaynak çekişmesi özeti */
+/* 6) tamponlar ve çekişme */
 static void print_buffers(FILE *out, const app_t *app, const dd_stats_t *d, int64_t end_ns)
 {
     fprintf(out, "\n--- 6) TAMPONLAR VE KAYNAK ÇEKİŞMESİ ---\n");
@@ -278,7 +276,7 @@ static void print_buffers(FILE *out, const app_t *app, const dd_stats_t *d, int6
                  " MAKS*B: dedektör taramalarında aynı anda görülen en fazla bekleyen)\n");
 }
 
-/* Tüm deney raporunu verilen akışa (stdout veya metrics dosyası) yazar */
+/* raporun tamamı, f stdout ya da dosya olabilir */
 void metrics_report(app_t *app, FILE *out)
 {
     agg_t a;
@@ -307,7 +305,7 @@ void metrics_report(app_t *app, FILE *out)
     fprintf(out, "======================================================================\n");
 }
 
-/* İş parçacığı bazlı ayrıntılı ölçümleri CSV dosyasına yazar */
+/* thread başına bir satır CSV */
 int metrics_write_csv(app_t *app, const char *path)
 {
     FILE *f = fopen(path, "w");
@@ -338,7 +336,7 @@ int metrics_write_csv(app_t *app, const char *path)
     return 0;
 }
 
-/* Deney özetini summary.csv dosyasının sonuna tek satır olarak ekler */
+/* summary.csv'ye bir satır ekler */
 int metrics_append_summary(app_t *app, const char *path)
 {
     FILE *probe = fopen(path, "r");

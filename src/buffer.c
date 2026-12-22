@@ -1,5 +1,5 @@
 /*
- * buffer.c - Sınırlı tampon gerçekleştirimi
+ * buffer.c - sınırlı tampon
  */
 #include "buffer.h"
 #include "sync.h"
@@ -10,6 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* mutex ve semaforları kurar. başta hepsi boş: empty_slots = kapasite,
+ * full_slots = 0. sorun olursa -1 */
 int buffer_init(buffer_t *b, int idx, const char *name, int capacity)
 {
     memset(b, 0, sizeof *b);
@@ -28,7 +30,7 @@ int buffer_init(buffer_t *b, int idx, const char *name, int capacity)
     b->created_ns = b->last_change_ns = now_ns();
     return 0;
 
-    /* yarım kalan başlatmada yalnızca o ana kadar oluşturulanları geri al */
+    /* bir yerde hata olduysa o ana kadar açtıklarımızı kapat */
 fail_empty:
     sem_destroy(&b->empty_slots);
 fail_mutex:
@@ -39,6 +41,7 @@ fail_slots:
     return -1;
 }
 
+/* semaforları, mutex'i ve belleği bırak */
 void buffer_destroy(buffer_t *b)
 {
     sem_destroy(&b->empty_slots);
@@ -56,6 +59,7 @@ static void account_occupancy(buffer_t *b)
     b->last_change_ns = now;
 }
 
+/* sona (tail) ekler, mutex'i alıp öyle çağırın */
 void buffer_put_locked(buffer_t *b, const item_t *it)
 {
     /* semaforlar doğruysa buraya hiç girmemeli, girerse race var demek */
@@ -75,6 +79,7 @@ void buffer_put_locked(buffer_t *b, const item_t *it)
         b->max_count = b->count;
 }
 
+/* baştan (head) alır, mutex'i alıp öyle çağırın */
 void buffer_take_locked(buffer_t *b, item_t *it)
 {
     if (b->count <= 0) {
@@ -90,6 +95,7 @@ void buffer_take_locked(buffer_t *b, item_t *it)
     b->total_out++;
 }
 
+/* ekle, doluysa yer açılana kadar bekle */
 int buffer_insert(worker_t *w, buffer_t *b, item_t *it)
 {
     /* önce yer ayır, mutex'i tutarken beklersek tüketici giremez */
@@ -108,12 +114,15 @@ int buffer_insert(worker_t *w, buffer_t *b, item_t *it)
             w->id, it->value, b->name, b->count, b->capacity);
     sync_unlock(w, b);
 
+    /* bekleyen tüketici varsa uyansın */
     sync_post_item(w, b);
     return SYNC_OK;
 }
 
+/* al, boşsa öğe gelene kadar bekle */
 int buffer_remove(worker_t *w, buffer_t *b, item_t *it)
 {
+    /* insert ile aynı mantık: önce semafor sonra mutex */
     int r = sync_wait_item(w, b);
     if (r != SYNC_OK)
         return r;
@@ -128,6 +137,7 @@ int buffer_remove(worker_t *w, buffer_t *b, item_t *it)
             w->id, it->value, b->name, b->count, b->capacity);
     sync_unlock(w, b);
 
+    /* bekleyen üretici varsa uyansın */
     sync_post_slot(w, b);
 
     w->st.item_age_ns += now_ns() - it->t_insert_ns;
@@ -135,6 +145,7 @@ int buffer_remove(worker_t *w, buffer_t *b, item_t *it)
     return SYNC_OK;
 }
 
+/* kilit almıyor, sadece durum satırında kullanıyoruz */
 int buffer_approx_count(buffer_t *b)
 {
     int v = 0;

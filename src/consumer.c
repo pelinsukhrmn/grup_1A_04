@@ -15,7 +15,8 @@ static int process_value(int v)
     return (v * 2 + 1) % 100000;
 }
 
-/* safe: aynı anda en fazla bir kilit */
+/* safe: al, kilidi bırak, işle, çıkış varsa ona ekle.
+ * hiç iki kilit birden tutmadığı için burada deadlock olmuyor */
 static int consume_safe(worker_t *w, buffer_t *in, buffer_t *out)
 {
     item_t it;
@@ -36,7 +37,7 @@ static int consume_safe(worker_t *w, buffer_t *in, buffer_t *out)
         it.hops++;
         r = buffer_insert(w, out, &it);
         if (r == SYNC_ABORT) {
-            /* tampon kilitlenmesinde kurban seçildik: öğeyi at, girişten almaya dön */
+            /* kurban seçildik: öğeyi atıp baştan devam */
             w->st.dropped++;
             log_msg(LOG_WARN, CAT_DEADLOCK, w->id,
                     "%s, %s tamponunda yer açılmadığı için %d değerini attı (kurtarma)",
@@ -54,6 +55,27 @@ static int consume_safe(worker_t *w, buffer_t *in, buffer_t *out)
     return SYNC_OK;
 }
 
+/* kurban seçilince buraya geliyoruz: ayırdığımız öğeyi girişten çıkarıp atıyoruz,
+ * tamponda bir yer açılıyor */
+static int drop_reserved_item(worker_t *w, buffer_t *in, buffer_t *out)
+{
+    if (sync_lock(w, in, 0) != SYNC_OK) {
+        sync_post_item(w, in);
+        return SYNC_STOP;
+    }
+    item_t it;
+    buffer_take_locked(in, &it);
+    sync_unlock(w, in);
+    sync_post_slot(w, in);
+    w->st.consumed++;
+    w->st.dropped++;
+    atomic_fetch_add(&w->app->live_consumed, 1);
+    log_msg(LOG_WARN, CAT_DEADLOCK, w->id,
+            "%s, %s tamponunda yer açılmadığı için %d değerini %s tamponundan çıkarıp attı (kurtarma)",
+            w->id, out->name, it.value, in->name);
+    return SYNC_OK;
+}
+
 /* ordered / nested: iki kilit birlikte tutuluyor.
  * Semaforlar kilitsiz ayrılıyor, sonra ilk kilit alınıp işlem süresi kilit
  * tutulurken harcanıyor (deney 3'te kilitlenme penceresini bilerek açıyor).
@@ -61,34 +83,19 @@ static int consume_safe(worker_t *w, buffer_t *in, buffer_t *out)
  * Abort gelirse henüz veriye dokunmadığımız için geri almak güvenli. */
 static int consume_nested(worker_t *w, buffer_t *in, buffer_t *out, int ordered)
 {
+    /* 1) girişten öğe, çıkıştan yer ayır. henüz kilit yok */
     int r = sync_wait_item(w, in);
     if (r != SYNC_OK)
         return r;
     r = sync_wait_slot(w, out);
-    if (r == SYNC_ABORT) {
-        /* tampon kilitlenmesinde kurban seçildik: ayırdığımız öğeyi girişten çıkarıp
-         * atıyoruz, böylece giriş tamponunda bir yer açılıyor */
-        if (sync_lock(w, in, 0) != SYNC_OK) {
-            sync_post_item(w, in);
-            return SYNC_STOP;
-        }
-        item_t it;
-        buffer_take_locked(in, &it);
-        sync_unlock(w, in);
-        sync_post_slot(w, in);
-        w->st.consumed++;
-        w->st.dropped++;
-        atomic_fetch_add(&w->app->live_consumed, 1);
-        log_msg(LOG_WARN, CAT_DEADLOCK, w->id,
-                "%s, %s tamponunda yer açılmadığı için %d değerini %s tamponundan çıkarıp attı (kurtarma)",
-                w->id, out->name, it.value, in->name);
-        return SYNC_OK;
-    }
+    if (r == SYNC_ABORT)
+        return drop_reserved_item(w, in, out);
     if (r != SYNC_OK) {
         sync_post_item(w, in);
         return r;
     }
 
+    /* 2) hangi kilit önce? nested: giriş sonra çıkış, ordered: tampon sırası */
     buffer_t *first = in, *second = out;
     if (ordered && out->idx < in->idx) {
         /* küçük numaralı tampon her zaman önce */
@@ -96,6 +103,7 @@ static int consume_nested(worker_t *w, buffer_t *in, buffer_t *out, int ordered)
         second = in;
     }
 
+    /* 3) ilk kilidi al, uyu, sonra ikinciyi iste */
     r = sync_lock(w, first, 1);
     if (r != SYNC_OK) {
         sync_post_item(w, in);
@@ -107,13 +115,14 @@ static int consume_nested(worker_t *w, buffer_t *in, buffer_t *out, int ordered)
 
     r = sync_lock(w, second, 1);
     if (r != SYNC_OK) {
-        /* geri al: kilidi bırak, öğeyi ve yeri iade et */
+        /* olmadı, aldığımız her şeyi geri ver */
         sync_unlock(w, first);
         sync_post_item(w, in);
         sync_post_slot(w, out);
         return r;
     }
 
+    /* 4) iki kilit de bizde, öğeyi taşı */
     item_t it;
     buffer_take_locked(in, &it);
     w->st.item_age_ns += now_ns() - it.t_insert_ns;
@@ -129,6 +138,7 @@ static int consume_nested(worker_t *w, buffer_t *in, buffer_t *out, int ordered)
             "%s, %d değerini %s tamponundan tüketti, işleyip %d olarak %s tamponuna üretti (iki kilit tutularak)",
             w->id, old, in->name, it.value, out->name);
 
+    /* 5) kilitleri bırak, bekleyenlere haber ver */
     sync_unlock(w, second);
     sync_unlock(w, first);
     sync_post_slot(w, in);
@@ -136,6 +146,7 @@ static int consume_nested(worker_t *w, buffer_t *in, buffer_t *out, int ordered)
     return SYNC_OK;
 }
 
+/* tüketici thread'i, süre bitene kadar döner */
 void *consumer_thread(void *arg)
 {
     worker_t *w = (worker_t *)arg;

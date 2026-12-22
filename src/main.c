@@ -30,6 +30,7 @@ static void on_sigint(int sig)
     g_sigint = 1;
 }
 
+/* -h yazınca çıkan yardım */
 static void usage(const char *prog)
 {
     fprintf(stderr,
@@ -44,7 +45,8 @@ static void usage(const char *prog)
             prog);
 }
 
-/* race olsaydı (iki üretici aynı yere yazsa, bir sayaç kaybolsa) bu
+/* thread'lerin saydığı ile tamponun saydığı aynı mı bakıyoruz.
+ * race olsaydı (iki üretici aynı yere yazsa, bir sayaç kaybolsa) bu
  * eşitliklerden biri tutmazdı */
 static void consistency_check(app_t *app)
 {
@@ -79,106 +81,84 @@ static void consistency_check(app_t *app)
     }
 }
 
-int main(int argc, char **argv)
+/* komut satırından gelenler */
+typedef struct {
+    const char *conf_path;
+    const char *log_path;
+    const char *out_dir;
+    const char *run_name;
+    log_level_t console_level;  /* terminale en az bu seviye */
+    log_level_t file_level;     /* dosyaya en az bu seviye */
+    int check_only;             /* --check: sadece config'e bak */
+} options_t;
+
+/* seçenekleri okur, yanlış bir şey yazılmışsa 2 döner */
+static int parse_args(int argc, char **argv, options_t *o)
 {
-    utils_mark_start();
-
-    const char *conf_path = NULL;
-    const char *log_path = NULL;
-    const char *out_dir = "results";
-    const char *run_name = NULL;
-    log_level_t console_level = LOG_INFO;
-    log_level_t file_level = LOG_SYNC;
-    int check_only = 0;
-
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-q") == 0)
-            console_level = LOG_NOTE;
+            o->console_level = LOG_NOTE;
         else if (strcmp(argv[i], "-v") == 0)
-            console_level = LOG_SYNC;
+            o->console_level = LOG_SYNC;
         else if (strcmp(argv[i], "-l") == 0 && i + 1 < argc)
-            log_path = argv[++i];
+            o->log_path = argv[++i];
         else if (strcmp(argv[i], "-L") == 0 && i + 1 < argc) {
             /* logun ölçümlere etkisine bakmak için eklendi (deney 2 logsuz) */
             const char *lv = argv[++i];
-            if (strcmp(lv, "sync") == 0) file_level = LOG_SYNC;
-            else if (strcmp(lv, "info") == 0) file_level = LOG_INFO;
-            else if (strcmp(lv, "note") == 0) file_level = LOG_NOTE;
-            else if (strcmp(lv, "off") == 0) file_level = LOG_OFF;
+            if (strcmp(lv, "sync") == 0) o->file_level = LOG_SYNC;
+            else if (strcmp(lv, "info") == 0) o->file_level = LOG_INFO;
+            else if (strcmp(lv, "note") == 0) o->file_level = LOG_NOTE;
+            else if (strcmp(lv, "off") == 0) o->file_level = LOG_OFF;
             else {
                 fprintf(stderr, "Geçersiz -L değeri: %s (sync|info|note|off)\n", lv);
                 return 2;
             }
         }
         else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc)
-            out_dir = argv[++i];
+            o->out_dir = argv[++i];
         else if (strcmp(argv[i], "-n") == 0 && i + 1 < argc)
-            run_name = argv[++i];
+            o->run_name = argv[++i];
         else if (strcmp(argv[i], "--check") == 0)
-            check_only = 1;
+            o->check_only = 1;
         else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
             usage(argv[0]);
-            return 0;
+            exit(0);
         } else if (argv[i][0] == '-') {
             fprintf(stderr, "Bilinmeyen seçenek: %s\n", argv[i]);
             usage(argv[0]);
             return 2;
-        } else if (!conf_path)
-            conf_path = argv[i];
+        } else if (!o->conf_path)
+            o->conf_path = argv[i];
         else {
             usage(argv[0]);
             return 2;
         }
     }
-    if (!conf_path) {
+    if (!o->conf_path) {
         usage(argv[0]);
         return 2;
     }
+    return 0;
+}
 
-    app_t *app = &g_app;
-    char err[512];
-    if (config_load(conf_path, &app->cfg, err, sizeof err) != 0) {
-        fprintf(stderr, "HATA: yapılandırma geçersiz (%s): %s\n", conf_path, err);
-        return 1;
-    }
-    snprintf(app->config_path, sizeof app->config_path, "%s", conf_path);
-    if (run_name)
-        snprintf(app->run_name, sizeof app->run_name, "%s", run_name);
-    else
-        path_basename_noext(conf_path, app->run_name, sizeof app->run_name);
-    config_print(&app->cfg);
-    if (check_only) {
-        printf("Yapılandırma geçerli (%d uyarı).\n", app->cfg.n_warnings);
-        return 0;
-    }
-
-    char default_log[512];
-    if (!log_path) {
-        ensure_dir("logs");
-        snprintf(default_log, sizeof default_log, "logs/%.120s.log", app->run_name);
-        log_path = default_log;
-    }
-    if (log_init(log_path, console_level, file_level) != 0) {
-        fprintf(stderr, "HATA: log dosyası açılamadı: %s\n", log_path);
-        return 1;
-    }
-    if (ensure_dir(out_dir) != 0) {
-        fprintf(stderr, "HATA: sonuç dizini oluşturulamadı: %s\n", out_dir);
-        log_close();
-        return 1;
-    }
-
+/* config'teki tamponları kurar */
+static int setup_buffers(app_t *app)
+{
     for (int b = 0; b < app->cfg.n_buffers; b++) {
         if (buffer_init(&app->buffers[b], b, app->cfg.buffers[b].name, app->cfg.buffers[b].capacity) != 0) {
             fprintf(stderr, "HATA: %s tamponu oluşturulamadı\n", app->cfg.buffers[b].name);
-            /* o ana kadar kurulan tamponları geri al, log tamponunu da diske yaz */
+            /* biri olmadıysa öncekileri de kapat */
             while (--b >= 0)
                 buffer_destroy(&app->buffers[b]);
-            log_close();
-            return 1;
+            return -1;
         }
     }
+    return 0;
+}
 
+/* config'teki her P/C için worker_t doldurur, thread'ler daha başlamadı */
+static void setup_workers(app_t *app)
+{
     app->n_workers = app->cfg.n_threads;
     uint32_t seed = (uint32_t)now_ns();
     for (int i = 0; i < app->n_workers; i++) {
@@ -194,17 +174,11 @@ int main(int argc, char **argv)
         w->rng = seed ^ (0x9E3779B9u * (uint32_t)(i + 1));
         w->app = app;
     }
-    atomic_store(&app->stop, 0);
-    atomic_store(&app->live_produced, 0);
-    atomic_store(&app->live_consumed, 0);
-    dd_init(app);
+}
 
-    signal(SIGINT, on_sigint);
-    log_msg(LOG_NOTE, CAT_SYSTEM, "MAIN", "Başlatılıyor: %s, %d s, log: %s", conf_path,
-            app->cfg.duration_s, log_path);
-
-    double cpu0 = process_cpu_s();
-    int64_t t0 = now_ns();
+/* thread'leri başlatır, kaç tane başladığını döner */
+static int start_workers(app_t *app)
+{
     int created = 0;
     for (int i = 0; i < app->n_workers; i++) {
         worker_t *w = &app->workers[i];
@@ -217,10 +191,12 @@ int main(int argc, char **argv)
         }
         created++;
     }
+    return created;
+}
 
-    if (dd_start() != 0)
-        log_msg(LOG_ALERT, CAT_SYSTEM, "MAIN", "Dedektör iş parçacığı başlatılamadı");
-
+/* süre dolana ya da Ctrl+C gelene kadar bekler, 5 s'de bir durum yazar */
+static void wait_for_duration(app_t *app, int64_t t0)
+{
     int64_t end = t0 + (int64_t)app->cfg.duration_s * 1000000000LL;
     int64_t next_status = t0 + 5000000000LL;
     while (!atomic_load(&app->stop) && now_ns() < end && !g_sigint) {
@@ -240,21 +216,11 @@ int main(int argc, char **argv)
     }
     if (g_sigint)
         log_msg(LOG_WARN, CAT_SYSTEM, "MAIN", "Ctrl+C alındı, erken sonlandırılıyor");
+}
 
-    log_msg(LOG_NOTE, CAT_SYSTEM, "MAIN", "Süre doldu, iş parçacıklarına durma sinyali veriliyor");
-    atomic_store(&app->stop, 1);
-    /* dedektörü önce durdur, yoksa kapanan thread'leri bloke diye raporluyor */
-    dd_stop();
-    for (int i = 0; i < created; i++)
-        pthread_join(app->workers[i].thread, NULL);
-    app->wall_s = (now_ns() - t0) / 1e9;
-    app->cpu_s = process_cpu_s() - cpu0;
-    app->n_cpus = cpu_count();
-    log_msg(LOG_NOTE, CAT_SYSTEM, "MAIN", "Tüm iş parçacıkları sonlandı (%d/%d join edildi)", created,
-            app->n_workers);
-
-    consistency_check(app);
-
+/* sonuçları ekrana ve results/ altına yazar */
+static void write_results(app_t *app, const char *out_dir, const char *log_path)
+{
     char path[700];
     metrics_report(app, stdout);
     snprintf(path, sizeof path, "%.400s/%.120s_metrics.txt", out_dir, app->run_name);
@@ -271,7 +237,95 @@ int main(int argc, char **argv)
     if (metrics_append_summary(app, path) == 0)
         printf("Özet satırı eklendi: %s\n", path);
     printf("Ayrıntılı log: %s (%llu satır)\n", log_path, log_line_count());
+}
 
+int main(int argc, char **argv)
+{
+    utils_mark_start();
+
+    /* 1) seçenekler ve config */
+    options_t opt = {
+        .out_dir = "results",
+        .console_level = LOG_INFO,
+        .file_level = LOG_SYNC,
+    };
+    int rc = parse_args(argc, argv, &opt);
+    if (rc != 0)
+        return rc;
+
+    app_t *app = &g_app;
+    char err[512];
+    if (config_load(opt.conf_path, &app->cfg, err, sizeof err) != 0) {
+        fprintf(stderr, "HATA: yapılandırma geçersiz (%s): %s\n", opt.conf_path, err);
+        return 1;
+    }
+    snprintf(app->config_path, sizeof app->config_path, "%s", opt.conf_path);
+    if (opt.run_name)
+        snprintf(app->run_name, sizeof app->run_name, "%s", opt.run_name);
+    else
+        path_basename_noext(opt.conf_path, app->run_name, sizeof app->run_name);
+    config_print(&app->cfg);
+    if (opt.check_only) {
+        printf("Yapılandırma geçerli (%d uyarı).\n", app->cfg.n_warnings);
+        return 0;
+    }
+
+    /* 2) log dosyası ve sonuç klasörü */
+    char default_log[512];
+    if (!opt.log_path) {
+        ensure_dir("logs");
+        snprintf(default_log, sizeof default_log, "logs/%.120s.log", app->run_name);
+        opt.log_path = default_log;
+    }
+    if (log_init(opt.log_path, opt.console_level, opt.file_level) != 0) {
+        fprintf(stderr, "HATA: log dosyası açılamadı: %s\n", opt.log_path);
+        return 1;
+    }
+    if (ensure_dir(opt.out_dir) != 0) {
+        fprintf(stderr, "HATA: sonuç dizini oluşturulamadı: %s\n", opt.out_dir);
+        log_close();
+        return 1;
+    }
+
+    /* 3) tamponlar, worker'lar, dedektör */
+    if (setup_buffers(app) != 0) {
+        log_close();
+        return 1;
+    }
+    setup_workers(app);
+    atomic_store(&app->stop, 0);
+    atomic_store(&app->live_produced, 0);
+    atomic_store(&app->live_consumed, 0);
+    dd_init(app);
+
+    signal(SIGINT, on_sigint);
+    log_msg(LOG_NOTE, CAT_SYSTEM, "MAIN", "Başlatılıyor: %s, %d s, log: %s", opt.conf_path,
+            app->cfg.duration_s, opt.log_path);
+
+    /* 4) başlat ve bekle */
+    double cpu0 = process_cpu_s();
+    int64_t t0 = now_ns();
+    int created = start_workers(app);
+    if (dd_start() != 0)
+        log_msg(LOG_ALERT, CAT_SYSTEM, "MAIN", "Dedektör iş parçacığı başlatılamadı");
+    wait_for_duration(app, t0);
+
+    /* 5) durdur, hepsini join et */
+    log_msg(LOG_NOTE, CAT_SYSTEM, "MAIN", "Süre doldu, iş parçacıklarına durma sinyali veriliyor");
+    atomic_store(&app->stop, 1);
+    /* dedektörü önce durdur, yoksa kapanan thread'leri bloke diye raporluyor */
+    dd_stop();
+    for (int i = 0; i < created; i++)
+        pthread_join(app->workers[i].thread, NULL);
+    app->wall_s = (now_ns() - t0) / 1e9;
+    app->cpu_s = process_cpu_s() - cpu0;
+    app->n_cpus = cpu_count();
+    log_msg(LOG_NOTE, CAT_SYSTEM, "MAIN", "Tüm iş parçacıkları sonlandı (%d/%d join edildi)", created,
+            app->n_workers);
+
+    /* 6) kontrol, sonuçlar, temizlik */
+    consistency_check(app);
+    write_results(app, opt.out_dir, opt.log_path);
     for (int b = 0; b < app->cfg.n_buffers; b++)
         buffer_destroy(&app->buffers[b]);
     dd_destroy();

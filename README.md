@@ -100,6 +100,10 @@ Her P/C için bir thread, bunlara ek olarak bir dedektör thread'i ve ana thread
 dolunca ana thread atomik `stop` bayrağını set ediyor, önce dedektörü durduruyor, sonra
 bütün thread'leri `pthread_join` ile bekliyor.
 
+Kodu okumaya `main.c` ile başlamak en kolayı: `main()` altı numaralı adımdan oluşuyor.
+Sonra `producer.c`, `consumer.c`, `buffer.c` ve `sync.c` ile bir öğenin izlediği yol, en son
+`wait_graph.c` ve `deadlock_detector.c` ile kilitlenme tespiti okunabilir.
+
 ### Senkronizasyon
 
 Her tamponda klasik üçlü var. `empty_slots` semaforu kapasiteyle başlıyor ve tampon doluyken
@@ -180,7 +184,8 @@ sıralıyken (`experiment3_ordered.conf`) ve dedektör periyodu 20 ms iken
 görmek için `-L off` ile, dosya logu kapalı olarak çalıştırdık. Deney 3'te C1 (`A>C1>B`)
 ve C2 (`B>C2>A`) ödevdeki öneriye uygun olarak A ve B kilitlerini zıt sırada alıyor.
 
-Her deneyin terminal çıktısı `results/<ad>_terminal.txt`, ölçüm raporu `<ad>_metrics.txt`,
+Her deneyin terminal çıktısı `results/<ad>_terminal.txt`, üretim, tüketim ve kilit olaylarını
+gösteren log başlangıcı (ilk 400 satır) `<ad>_olaylar.txt`, ölçüm raporu `<ad>_metrics.txt`,
 thread bazlı verileri `<ad>_threads.csv` dosyasında. Tüm deneylerin özeti `summary.csv`'de.
 Ayrıntılı loglar `logs/<ad>.log.gz` içinde (`zcat logs/experiment3.log.gz | less`).
 `results/` altında ayrıca örnek config'in terminal çıktısı (`default_terminal.txt`),
@@ -235,10 +240,6 @@ mapping"). Docker içinde `setarch` için konteyneri `--security-opt seccomp=unc
 başlatmak gerekiyor.
 
 ## Varsayımlar
-
-Ödevdeki örnek kutunun görselinde en alttaki `C3:2` satırı kutudan taşmış olsa da PDF metin
-katmanında yer alıyor. Ayrıştırıcımız her iş parçacığı için zamanlama satırını zorunlu
-tuttuğundan `config/default.conf` dosyasında `C3:2` satırı eksiksiz biçimde bulunuyor.
 
 Tüketici öğeyi aldıktan sonra verilen süre kadar uyuyor (hesaplamayı simüle etmek için),
 tampon boşsa bekleme bu süreye ekleniyor. Üretici de her eklemeden sonra aralık kadar

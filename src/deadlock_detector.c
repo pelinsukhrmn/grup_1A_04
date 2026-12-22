@@ -1,13 +1,11 @@
 /*
- * deadlock_detector.c - Kilitlenme (deadlock) dedektörü ve kayıt defteri
+ * deadlock_detector.c - deadlock tespiti
  *
- * Nasıl çalışır:
- *   1) Worker thread'ler durum değiştirdikçe (kilit bekleme, kilit alma, tampon bekleme,
- *      uyku vb.) tek bir mutex ile korunan kayıt defterini günceller.
- *   2) Dedektör thread'i her detect ms'de defterin anlık kopyasını alır ve bekleme grafiği
- *      analizini (indirgeme, Tarjan SCC, DFS döngü) wait_graph modülüne yaptırır.
- *   3) Yanlış alarmı önlemek için aynı grubun, üyelerin epoch sayacı değişmeden üst üste
- *      iki taramada görülmesi beklenir. recovery açıksa kurban seçilip geri alma / öğe atma istenir.
+ * Her thread ne yaptığını (hangi kilidi tutuyor, neyi bekliyor) deftere yazıyor.
+ * Dedektör thread'i detect ms'de bir defterin kopyasını alıp kim kimi bekliyor diye
+ * bakıyor, grafik kısmı wait_graph.c'de. Aynı grup üst üste iki taramada hiç
+ * değişmeden (epoch aynı) duruyorsa deadlock diyoruz. recovery açıksa birini
+ * kurban seçip geri aldırıyoruz.
  */
 #include "deadlock_detector.h"
 #include "wait_graph.h"
@@ -21,69 +19,69 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define LONG_BLOCK_NS     1000000000LL   /* 1 saniyeden uzun tekil beklemeye uyarı */
-#define REMIND_NS         5000000000LL   /* süren kilitlenme için 5 s'de bir hatırlatma */
-#define CONTENTION_LOG_NS 1000000000LL   /* kaynak çekişmesi logunu saniyede 1 ile sınırla */
+#define LONG_BLOCK_NS     1000000000LL   /* 1 s'den uzun bekleyen için uyarı ver */
+#define REMIND_NS         5000000000LL   /* deadlock sürüyorsa 5 s'de bir hatırlat */
+#define CONTENTION_LOG_NS 1000000000LL   /* çekişme logu saniyede en fazla 1 kere */
 
-/* Her kilitlenmede en az 2 thread yer aldığı için eşzamanlı grup üst sınırı */
+/* bir deadlock'ta en az 2 thread olur, o yüzden en fazla yarısı kadar grup çıkar */
 #define MAX_CYCLES (MAX_THREADS / 2)
 
-/* Bir kilitlenme grubunun kimliği: sıralı thread indeksleri + o anki epoch'ları */
+/* grubu tanımak için: üyeler ve o anki epoch'ları */
 typedef struct {
     int      count;
     int      idx[MAX_THREADS];
     uint64_t epoch[MAX_THREADS];
 } group_sig_t;
 
-/* Raporlanmış ve hâlâ devam eden bir kilitlenme kaydı */
+/* raporladığımız ve hâlâ süren deadlock */
 typedef struct {
     group_sig_t sig;
     uint64_t    no;             /* kaçıncı kilitlenme */
-    int64_t     start_ns;       /* döngüyü kapatan son beklemenin başlangıcı */
+    int64_t     start_ns;       /* son thread'in beklemeye başladığı an */
     int64_t     last_remind_ns;
 } active_t;
 
-/* Bir taramada bulunan güçlü bağlı bileşen (kilitlenme adayı) */
+/* taramada bulunan, birbirini bekleyen thread grubu */
 typedef struct {
     int cycle_len;
     int via_lock_only;
     int member_count;
-    int cycle[MAX_THREADS];     /* raporda gösterilecek örnek döngü */
-    int members[MAX_THREADS];   /* bileşendeki tüm thread'ler */
+    int cycle[MAX_THREADS];     /* ekrana yazdığımız döngü */
+    int members[MAX_THREADS];   /* gruptaki herkes */
 } detected_group_t;
 
-/* --- Paylaşılan kayıt defteri (g_reg_mx ile korunur) --- */
+/* defter, g_reg_mx ile korunuyor */
 static app_t          *g_app = NULL;
 static int             g_n_threads = 0;
 static wg_entry_t      g_reg[MAX_THREADS];
 static int             g_holder[MAX_BUFFERS];
 static pthread_mutex_t g_reg_mx = PTHREAD_MUTEX_INITIALIZER;
-/* kurbanın geri alma anı (kilitli geçen süreyi daha doğru ölçmek için) */
+/* kurbanın geri aldığı an, kilitli süreyi hesaplarken lazım */
 static int64_t         g_last_abort_ns = 0;
 
-/* Semafor jetonu sayaçları: [tampon][DD_SEM_ITEM / DD_SEM_SLOT].
- * posts sem_post öncesinde, takes ise jeton alındıktan sonra artar. */
+/* semaforlar kaç kere post edildi, kaç kere alındı.
+ * posts sem_post'tan önce, takes aldıktan sonra artıyor */
 static atomic_ullong g_posts[MAX_BUFFERS][2];
 static atomic_ullong g_takes[MAX_BUFFERS][2];
 
-/* --- Dedektör thread durumu --- */
+/* dedektörün kendi değişkenleri */
 static pthread_t  g_det_thread;
 static atomic_int g_det_stop;
 static int        g_det_running = 0;
 
-/* Bunlara sadece dedektör thread'i yazar; main join sonrasında okur */
+/* sadece dedektör yazıyor, main join'den sonra okuyor */
 static dd_stats_t  g_stats;
-static group_sig_t g_prev_cycles[MAX_CYCLES];   /* bir önceki taramada görülen gruplar */
+static group_sig_t g_prev_cycles[MAX_CYCLES];   /* önceki taramada gördüklerimiz */
 static int         g_n_prev = 0;
-static active_t    g_active[MAX_CYCLES];        /* raporlanmış ve süren kilitlenmeler */
+static active_t    g_active[MAX_CYCLES];        /* şu an süren deadlock'lar */
 static int         g_n_active = 0;
-static int64_t     g_dl_start_ns = 0;           /* aktif kilitlenme aralığının başlangıcı */
+static int64_t     g_dl_start_ns = 0;           /* kilitli sürenin başladığı an */
 static group_sig_t g_prev_stuck;
 static group_sig_t g_reported_stuck;
 static uint64_t    g_warned_epoch[MAX_THREADS];
 static int64_t     g_last_contention_log[MAX_BUFFERS][3];
 
-/* Durum enum değerini Türkçe metne çevirir */
+/* durumun loglardaki adı */
 const char *dd_state_name(thread_state_t st)
 {
     switch (st) {
@@ -98,14 +96,13 @@ const char *dd_state_name(thread_state_t st)
     return "?";
 }
 
+/* numaradan ada çevirmek için */
 static const char *wname(int i) { return g_app->workers[i].id; }
 static const char *bname(int b) { return g_app->buffers[b].name; }
 
-/* ============================================================================
- * 1) KAYIT DEFTERİ (Worker thread'ler çağırır)
- * ========================================================================== */
+/* ---- defter: bunları worker'lar çağırıyor ---- */
 
-/* Dedektör verilerini ve kayıt defterini başlangıç durumuna sıfırlar */
+/* her şeyi sıfırla */
 int dd_init(app_t *app)
 {
     g_app = app;
@@ -130,7 +127,7 @@ int dd_init(app_t *app)
     return 0;
 }
 
-/* Worker'ın mevcut durumunu ve beklediği kaynağı deftere işler */
+/* şu an ne yapıyorum, neyi bekliyorum */
 void dd_set_state(int tid, thread_state_t st, int res)
 {
     pthread_mutex_lock(&g_reg_mx);
@@ -142,7 +139,7 @@ void dd_set_state(int tid, thread_state_t st, int res)
     pthread_mutex_unlock(&g_reg_mx);
 }
 
-/* Worker bir tampon kilidini aldığında sahipliği ve durumu günceller */
+/* kilidi aldım */
 void dd_lock_acquired(int tid, int buf)
 {
     pthread_mutex_lock(&g_reg_mx);
@@ -152,13 +149,13 @@ void dd_lock_acquired(int tid, int buf)
     e->res = -1;
     e->epoch++;
     e->since_ns = now_ns();
-    /* kilidi zaten aldıysa eski kurban isteği geçersiz olur */
+    /* kilidi aldıysak kurban olmaya gerek kalmadı */
     e->abort_req = 0;
     g_holder[buf] = tid;
     pthread_mutex_unlock(&g_reg_mx);
 }
 
-/* Worker kilidi bırakmadan hemen önce sahipliği defterden düşer */
+/* kilidi bırakıyorum, unlock'tan hemen önce çağrılmalı */
 void dd_lock_released(int tid, int buf)
 {
     pthread_mutex_lock(&g_reg_mx);
@@ -170,7 +167,7 @@ void dd_lock_released(int tid, int buf)
     pthread_mutex_unlock(&g_reg_mx);
 }
 
-/* Bir tampon kilidini şu an tutan worker indeksini döner (kimse tutmuyorsa -1) */
+/* kilit kimde? kimsede değilse -1 */
 int dd_lock_holder(int buf)
 {
     pthread_mutex_lock(&g_reg_mx);
@@ -179,7 +176,7 @@ int dd_lock_holder(int buf)
     return h;
 }
 
-/* Worker için bekleyen kurtarma (abort) isteği varsa 1 döner ve bayrağı temizler */
+/* kurban seçildim mi? cevabı okuyunca bayrağı da siliyor */
 int dd_take_abort(int tid)
 {
     pthread_mutex_lock(&g_reg_mx);
@@ -191,19 +188,19 @@ int dd_take_abort(int tid)
     return r;
 }
 
-/* sem_post çağrısından hemen önce çağrılır */
+/* sem_post'tan hemen önce */
 void dd_sem_posting(int buf, int sem)
 {
     atomic_fetch_add(&g_posts[buf][sem], 1);
 }
 
-/* sem_trywait ile beklemeden jeton alındığında çağrılır */
+/* beklemeden geçtiysek */
 void dd_sem_taken(int buf, int sem)
 {
     atomic_fetch_add(&g_takes[buf][sem], 1);
 }
 
-/* Semafor beklemesi bittiğinde jeton alımını ve yeni durumu tek kilit altında yazar */
+/* bekleme bitti. sayacı ve durumu aynı kilit içinde yazıyoruz ki dedektör arada görmesin */
 void dd_wait_done(int tid, int buf, int sem, int got)
 {
     pthread_mutex_lock(&g_reg_mx);
@@ -218,11 +215,9 @@ void dd_wait_done(int tid, int buf, int sem, int got)
     pthread_mutex_unlock(&g_reg_mx);
 }
 
-/* ============================================================================
- * 2) İMZA, ÇEKİŞME VE UZUN BLOKE ANALİZİ
- * ========================================================================== */
+/* ---- grup karşılaştırma, çekişme, uzun bekleme ---- */
 
-/* Tek bir thread'in tuttuğu kilit, beklediği kaynak ve bekleme süresini metne çevirir */
+/* logdaki "C1: A kilidini TUTUYOR, B kilidini BEKLİYOR" satırını hazırlar */
 static void describe_thread(const wg_graph_t *s, int t, char *out, size_t len)
 {
     const wg_entry_t *e = &s->snap[t];
@@ -254,7 +249,7 @@ static void describe_thread(const wg_graph_t *s, int t, char *out, size_t len)
         snprintf(out, len, "%s: kilit tutmuyor, %s, %.2f s'dir", wname(t), wait, secs);
 }
 
-/* Üyeleri sıralayıp epoch değerleriyle birlikte karşılaştırılabilir bir grup imzası üretir */
+/* üyeleri sıralıyoruz ki iki taramayı karşılaştırabilelim */
 static void make_sig(const wg_graph_t *s, const int *members, int count, group_sig_t *sig)
 {
     int sorted[MAX_THREADS];
@@ -274,7 +269,7 @@ static void make_sig(const wg_graph_t *s, const int *members, int count, group_s
     }
 }
 
-/* İki grup imzasının hem üyeleri hem de epoch sayaçları birebir aynı mı? */
+/* üyeler ve epoch'lar aynı mı? */
 static int sig_eq(const group_sig_t *a, const group_sig_t *b)
 {
     if (a->count != b->count)
@@ -293,7 +288,7 @@ static int sig_in_list(const group_sig_t *sig, const group_sig_t *list, int n)
     return 0;
 }
 
-/* Her tampon için aynı anda bekleyenleri sayar, çekişmeyi ve 1 s+ blokeleri loglar */
+/* her tamponda kaç kişi bekliyor sayar, 2 ve üstüyse çekişme diye loglar */
 static void analyze_contention(const wg_graph_t *s)
 {
     for (int b = 0; b < s->n_buffers; b++) {
@@ -339,7 +334,7 @@ static void analyze_contention(const wg_graph_t *s)
         }
     }
 
-    /* takılı kümede olmayıp 1 s'den uzun bekleyenler (ör. açlık/darboğaz) uyarılır */
+    /* deadlock'ta değil ama 1 s'den uzun bekliyor, muhtemelen açlık */
     for (int i = 0; i < s->n_threads; i++) {
         const wg_entry_t *e = &s->snap[i];
         if (!wg_is_waiting(e->state) || s->is_stuck[i])
@@ -354,11 +349,9 @@ static void analyze_contention(const wg_graph_t *s)
     }
 }
 
-/* ============================================================================
- * 3) KİLİTLENME RAPORLAMA, KURTARMA VE SÜRE TAKİBİ
- * ========================================================================== */
+/* ---- raporlama ve kurtarma ---- */
 
-/* Kurtarma açıksa kilitlenme grubundan kurban seçer ve abort_req bayrağını kaldırır */
+/* recovery açıksa gruptan bir kurban seçer */
 static void trigger_recovery(const wg_graph_t *s, const int *members, int member_count)
 {
     if (!g_app->cfg.recovery) {
@@ -367,8 +360,8 @@ static void trigger_recovery(const wg_graph_t *s, const int *members, int member
         return;
     }
 
-    /* Önce kilit tutup başka kilit bekleyenlerden en son beklemeye başlayanı seç
-     * (en az işlem süresi kaybetmiş olan o). */
+    /* kilit tutup başka kilit bekleyenlerden en son bekleyeni seç,
+     * en az iş kaybeden o oluyor */
     int victim = -1;
     for (int i = 0; i < member_count; i++) {
         const wg_entry_t *e = &s->snap[members[i]];
@@ -378,8 +371,8 @@ static void trigger_recovery(const wg_graph_t *s, const int *members, int member
         }
     }
 
-    /* Kilit tutan yoksa bu bir tampon kilitlenmesidir: öğelerin hepsi tamponlarda olduğu
-     * için geri alma yer açmaz. Boş yer bekleyen bir aktarıcıya bir öğe attırılır. */
+    /* kilit tutan yoksa sorun tamponların dolu olması. geri almak yer açmıyor,
+     * o yüzden boş yer bekleyen birine öğesini attırıyoruz */
     int drop_item = 0;
     if (victim < 0) {
         for (int i = 0; i < member_count; i++) {
@@ -399,7 +392,7 @@ static void trigger_recovery(const wg_graph_t *s, const int *members, int member
     }
 
     pthread_mutex_lock(&g_reg_mx);
-    /* kurban bu arada kendi ilerlediyse (epoch değiştiyse) iptal isteme */
+    /* bu arada kendi kurtulduysa dokunma */
     if (g_reg[victim].epoch == s->snap[victim].epoch)
         g_reg[victim].abort_req = 1;
     pthread_mutex_unlock(&g_reg_mx);
@@ -415,8 +408,8 @@ static void trigger_recovery(const wg_graph_t *s, const int *members, int member
                 wname(victim));
 }
 
-/* Doğrulanan bir kilitlenme grubunun tüm ayrıntılarını loglar ve gerekirse kurtarma başlatır.
- * Dönüş değeri: kilitlenmenin oluştuğu an (grubu kapatan son beklemenin zamanı). */
+/* deadlock'u loglar, gerekirse kurtarmayı başlatır.
+ * deadlock'un oluştuğu anı döner */
 static int64_t report_deadlock(const wg_graph_t *s, const detected_group_t *g, const int *in_any_group)
 {
     g_stats.deadlocks++;
@@ -424,7 +417,7 @@ static int64_t report_deadlock(const wg_graph_t *s, const detected_group_t *g, c
     if (g_stats.first_deadlock_s < 0)
         g_stats.first_deadlock_s = t;
 
-    /* oluşum anı = grupta beklemeye en son giren thread'in zamanı */
+    /* en son kim beklemeye başladıysa deadlock o an oluştu */
     int64_t formed = 0;
     for (int i = 0; i < g->member_count; i++)
         if (s->snap[g->members[i]].since_ns > formed)
@@ -454,7 +447,7 @@ static int64_t report_deadlock(const wg_graph_t *s, const detected_group_t *g, c
         log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR", "  %s", desc);
     }
 
-    /* Döngünün parçası olmayıp bu döngü yüzünden dolaylı bloke kalan thread'leri listele */
+    /* döngüde değil ama bu yüzden bekleyenler */
     int mine[MAX_THREADS] = {0}, shown[MAX_THREADS] = {0};
     for (int j = 0; j < g->member_count; j++)
         mine[g->members[j]] = shown[g->members[j]] = 1;
@@ -476,7 +469,7 @@ static int64_t report_deadlock(const wg_graph_t *s, const detected_group_t *g, c
         log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR",
                 "Kilitlenme nedeniyle bloke olan diğer iş parçacıkları (%d): %s", n_other, others);
 
-    /* İlgili tüm düğümlerin bekleme grafiği kenarlarını yazdır */
+    /* grafiğin kenarları: P1->C1 gibi */
     char edges[1536] = "";
     for (int i = 0; i < s->n_threads; i++) {
         if (!shown[i])
@@ -490,7 +483,7 @@ static int64_t report_deadlock(const wg_graph_t *s, const detected_group_t *g, c
     }
     log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR", "Bekleme grafiği kenarları: %s", edges);
 
-    /* Her tampon kilidinin sahibi ve bekleyen sayısı */
+    /* kilitler kimde, kaç kişi bekliyor */
     for (int b = 0; b < s->n_buffers; b++) {
         int waiters = 0;
         for (int i = 0; i < s->n_threads; i++)
@@ -506,7 +499,7 @@ static int64_t report_deadlock(const wg_graph_t *s, const detected_group_t *g, c
     return formed;
 }
 
-/* Kilitlenme bir kurban geri almasıyla bittiyse bitiş anı o an sayılır */
+/* kurban geri aldıysa deadlock o an bitti sayıyoruz */
 static int64_t resolve_end_time(int64_t start, int64_t now)
 {
     pthread_mutex_lock(&g_reg_mx);
@@ -515,7 +508,7 @@ static int64_t resolve_end_time(int64_t start, int64_t now)
     return (aborted_at > start && aborted_at < now) ? aborted_at : now;
 }
 
-/* k. aktif kilitlenmeyi kapatır; son aktif kilitlenme kapanınca toplam kilitli süreye ekler */
+/* k. deadlock bitti. başka süren yoksa kilitli süreyi toplama ekle */
 static void end_active(int k, int64_t now, const char *why)
 {
     active_t *a = &g_active[k];
@@ -533,11 +526,9 @@ static void end_all_active(int64_t now, const char *why)
         end_active(g_n_active - 1, now, why);
 }
 
-/* ============================================================================
- * 4) PERİYODİK TARAMA AKIŞI
- * ========================================================================== */
+/* ---- tarama ---- */
 
-/* Kayıt defterinin kopyasını alır, semafor değerlerini okur ve inflight farkını hesaplar */
+/* defterin kopyasını al, semaforların değerini oku */
 static void take_snapshot(wg_graph_t *s)
 {
     s->n_threads = g_n_threads;
@@ -556,10 +547,10 @@ static void take_snapshot(wg_graph_t *s)
     pthread_mutex_unlock(&g_reg_mx);
     s->now = now_ns();
 
-    /* Semaforlar defter kilidi dışında okunur. Aradaki küçük pencerede bir thread
-     * semaforu geçip defteri henüz güncellememiş olabilir. Bunu yakalamak için:
-     *   inflight = posts + başlangıç - semafor_değeri - takes
-     * Fark > 0 ise o tampondaki bekleyenler ilerleyebilir sayılır (yanlış alarm önlenir). */
+    /* semaforları defter kilidinin dışında okuyoruz. bu arada bir thread semaforu
+     * geçmiş ama deftere yazmamış olabilir, o zaman boşuna deadlock deriz.
+     *   inflight = posts + başlangıç - semafor değeri - takes
+     * 0'dan büyükse o tamponda bekleyenleri takılmış saymıyoruz */
     for (int b = 0; b < s->n_buffers; b++) {
         sem_getvalue(&g_app->buffers[b].full_slots, &s->full_val[b]);
         sem_getvalue(&g_app->buffers[b].empty_slots, &s->empty_val[b]);
@@ -574,7 +565,7 @@ static void take_snapshot(wg_graph_t *s)
     }
 }
 
-/* Takılı kümedeki 2+ üyeli güçlü bağlı bileşenleri ve örnek döngülerini toplar */
+/* birbirini bekleyen 2+ kişilik grupları toplar */
 static int collect_deadlock_groups(wg_graph_t *s, detected_group_t *groups,
                                    group_sig_t *sigs, int *in_any_group)
 {
@@ -591,7 +582,7 @@ static int collect_deadlock_groups(wg_graph_t *s, detected_group_t *groups,
         if (mcount < 2)
             continue;
 
-        /* Yalnızca bu bileşenin içinde döngü ara (önce kilit kenarlarıyla) */
+        /* sadece bu grubun içinde döngü ara, önce kilitlere bak */
         for (int i = 0; i < s->n_threads; i++)
             s->skip[i] = (comp[i] != c);
 
@@ -613,17 +604,17 @@ static int collect_deadlock_groups(wg_graph_t *s, detected_group_t *groups,
         n_found++;
     }
 
-    memset(s->skip, 0, sizeof s->skip); /* raporda tüm kenarlar görünmeli */
+    memset(s->skip, 0, sizeof s->skip); /* loga bütün kenarlar yazılsın */
     return n_found;
 }
 
-/* Bulunan kilitlenme gruplarını önceki ve aktif taramalarla karşılaştırıp raporlar */
+/* bulunanları öncekilerle karşılaştır, yeni olanı raporla */
 static void handle_detected_groups(const wg_graph_t *s, const detected_group_t *groups,
                                    const group_sig_t *sigs, int n_groups, const int *in_any_group)
 {
     g_prev_stuck.count = 0;
 
-    /* Daha önce raporlanmış ama artık görünmeyen kilitlenmeleri kapat */
+    /* artık görünmeyenler çözülmüş demek */
     for (int k = g_n_active - 1; k >= 0; k--)
         if (!sig_in_list(&g_active[k].sig, sigs, n_groups))
             end_active(k, s->now, "döngü çözüldü");
@@ -644,7 +635,7 @@ static void handle_detected_groups(const wg_graph_t *s, const detected_group_t *
             }
         }
 
-        /* Yeni grup: bir önceki taramada da aynı epoch'larla görüldüyse doğrulanır */
+        /* önceki taramada da aynısı varsa gerçekten deadlock */
         if (already_active || !sig_in_list(&sigs[c], g_prev_cycles, g_n_prev))
             continue;
 
@@ -663,7 +654,7 @@ static void handle_detected_groups(const wg_graph_t *s, const detected_group_t *
     g_n_prev = n_groups;
 }
 
-/* Döngü olmadan kalıcı takılan durumları (ör. besleyeni olmayan tampon) uyarır */
+/* takılmış ama döngü yok, örn. tampona üreten kimse yok. deadlock saymıyoruz */
 static void handle_stuck_without_cycle(const wg_graph_t *s)
 {
     g_n_prev = 0;
@@ -694,10 +685,10 @@ static void handle_stuck_without_cycle(const wg_graph_t *s)
     }
 }
 
-/* Tek bir dedektör taramasını uçtan uca çalıştırır */
+/* tek tarama */
 static void scan(void)
 {
-    /* büyük çalışma yapıları stack'i şişirmesin diye static (yalnızca dedektör kullanır) */
+    /* bunlar büyük, stack'te durmasın diye static */
     static wg_graph_t s;
     static detected_group_t groups[MAX_CYCLES];
     static group_sig_t sigs[MAX_CYCLES];
@@ -725,7 +716,7 @@ static void scan(void)
         handle_stuck_without_cycle(&s);
 }
 
-/* Dedektör thread'inin ana döngüsü */
+/* dedektör thread'i */
 static void *detector_main(void *arg)
 {
     (void)arg;
@@ -734,7 +725,7 @@ static void *detector_main(void *arg)
             "Kilitlenme dedektörü başladı (bekleme grafiği analizi, periyot %d ms)", period);
 
     while (!atomic_load(&g_det_stop)) {
-        /* 10 ms'lik parçalarda uyu ki dd_stop bütün periyodu beklemeden çıkabilsin */
+        /* 10'ar ms uyuyoruz, yoksa dururken bütün periyodu beklemek gerekiyor */
         for (int waited = 0; waited < period && !atomic_load(&g_det_stop); waited += 10)
             sleep_ms(period - waited < 10 ? period - waited : 10);
         if (atomic_load(&g_det_stop))
@@ -752,7 +743,7 @@ static void *detector_main(void *arg)
     return NULL;
 }
 
-/* Dedektör thread'ini başlatır */
+/* dedektörü başlat */
 int dd_start(void)
 {
     atomic_store(&g_det_stop, 0);
@@ -762,7 +753,7 @@ int dd_start(void)
     return 0;
 }
 
-/* Dedektör thread'ini durdurur ve sonlanmasını bekler */
+/* dedektörü durdur ve bitmesini bekle */
 void dd_stop(void)
 {
     if (!g_det_running)
@@ -772,12 +763,13 @@ void dd_stop(void)
     g_det_running = 0;
 }
 
-/* Dedektör istatistiklerinin kopyasını döner (dd_stop sonrası çağrılmalı) */
+/* dd_stop'tan sonra çağırın */
 void dd_get_stats(dd_stats_t *out)
 {
     *out = g_stats;
 }
 
+/* şu an temizlenecek bir şey yok */
 void dd_destroy(void)
 {
 }

@@ -1,0 +1,400 @@
+[2026-12-21 16:39:37.928] [+   0.000s] [MAIN    ] [SISTEM  ] Başlatılıyor: config/experiment3_fastdetect.conf, 60 s, log: logs/experiment3_fastdetect.log
+[2026-12-21 16:39:37.929] [+   0.000s] [P1      ] [SISTEM  ] Üretici P1 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:39:37.929] [+   0.001s] [P1      ] [URETIM  ] P1, 938 değerini üretti (#1)
+[2026-12-21 16:39:37.929] [+   0.001s] [P1      ] [SEMAFOR ] P1, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.929] [+   0.001s] [P1      ] [KILIT   ] P1, A kilidini aldı
+[2026-12-21 16:39:37.929] [+   0.001s] [P1      ] [TAMPON  ] P1, 938 değerini A tamponuna ekledi (doluluk 1/5)
+[2026-12-21 16:39:37.929] [+   0.001s] [P1      ] [KILIT   ] P1, A kilidini bıraktı
+[2026-12-21 16:39:37.929] [+   0.001s] [P1      ] [SEMAFOR ] P1, sem_post(A.dolu_yer)
+[2026-12-21 16:39:37.929] [+   0.001s] [P2      ] [SISTEM  ] Üretici P2 başladı: A tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:39:37.929] [+   0.001s] [P2      ] [URETIM  ] P2, 537 değerini üretti (#1)
+[2026-12-21 16:39:37.929] [+   0.001s] [P2      ] [SEMAFOR ] P2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.929] [+   0.001s] [P2      ] [KILIT   ] P2, A kilidini aldı
+[2026-12-21 16:39:37.929] [+   0.001s] [P2      ] [TAMPON  ] P2, 537 değerini A tamponuna ekledi (doluluk 2/5)
+[2026-12-21 16:39:37.929] [+   0.001s] [P2      ] [KILIT   ] P2, A kilidini bıraktı
+[2026-12-21 16:39:37.929] [+   0.001s] [P2      ] [SEMAFOR ] P2, sem_post(A.dolu_yer)
+[2026-12-21 16:39:37.929] [+   0.001s] [P3      ] [SISTEM  ] Üretici P3 başladı: B tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:39:37.929] [+   0.001s] [P3      ] [URETIM  ] P3, 577 değerini üretti (#1)
+[2026-12-21 16:39:37.929] [+   0.001s] [P3      ] [SEMAFOR ] P3, sem_wait(B.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.929] [+   0.001s] [P3      ] [KILIT   ] P3, B kilidini aldı
+[2026-12-21 16:39:37.929] [+   0.001s] [P3      ] [TAMPON  ] P3, 577 değerini B tamponuna ekledi (doluluk 1/5)
+[2026-12-21 16:39:37.929] [+   0.001s] [P3      ] [KILIT   ] P3, B kilidini bıraktı
+[2026-12-21 16:39:37.929] [+   0.001s] [P3      ] [SEMAFOR ] P3, sem_post(B.dolu_yer)
+[2026-12-21 16:39:37.929] [+   0.001s] [P4      ] [SISTEM  ] Üretici P4 başladı: B tamponuna her 10 ms'de bir üretir
+[2026-12-21 16:39:37.929] [+   0.001s] [P4      ] [URETIM  ] P4, 463 değerini üretti (#1)
+[2026-12-21 16:39:37.929] [+   0.001s] [P4      ] [SEMAFOR ] P4, sem_wait(B.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.929] [+   0.001s] [P4      ] [KILIT   ] P4, B kilidini aldı
+[2026-12-21 16:39:37.929] [+   0.001s] [P4      ] [TAMPON  ] P4, 463 değerini B tamponuna ekledi (doluluk 2/5)
+[2026-12-21 16:39:37.929] [+   0.001s] [P4      ] [KILIT   ] P4, B kilidini bıraktı
+[2026-12-21 16:39:37.929] [+   0.001s] [P4      ] [SEMAFOR ] P4, sem_post(B.dolu_yer)
+[2026-12-21 16:39:37.929] [+   0.001s] [C1      ] [SISTEM  ] Tüketici C1 başladı: A -> B aktarır, işlem 10 ms, yol: nested
+[2026-12-21 16:39:37.929] [+   0.001s] [C1      ] [SEMAFOR ] C1, sem_wait(A.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:37.929] [+   0.001s] [C1      ] [SEMAFOR ] C1, sem_wait(B.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.929] [+   0.001s] [C1      ] [KILIT   ] C1, A kilidini aldı
+[2026-12-21 16:39:37.929] [+   0.001s] [C2      ] [SISTEM  ] Tüketici C2 başladı: B -> A aktarır, işlem 10 ms, yol: nested
+[2026-12-21 16:39:37.929] [+   0.001s] [C2      ] [SEMAFOR ] C2, sem_wait(B.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:37.929] [+   0.001s] [C2      ] [SEMAFOR ] C2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.929] [+   0.001s] [C2      ] [KILIT   ] C2, B kilidini aldı
+[2026-12-21 16:39:37.929] [+   0.001s] [C3      ] [SISTEM  ] Tüketici C3 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:39:37.929] [+   0.001s] [C3      ] [SEMAFOR ] C3, sem_wait(A.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:37.929] [+   0.001s] [C3      ] [BEKLEME ] C3, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:37.929] [+   0.001s] [C4      ] [SISTEM  ] Tüketici C4 başladı: B tüketir, işlem 10 ms
+[2026-12-21 16:39:37.929] [+   0.001s] [C4      ] [SEMAFOR ] C4, sem_wait(B.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:37.929] [+   0.001s] [C4      ] [BEKLEME ] C4, B kilidini bekliyor (sahibi: C2)
+[2026-12-21 16:39:37.929] [+   0.001s] [C5      ] [SISTEM  ] Tüketici C5 başladı: A tüketir, işlem 10 ms
+[2026-12-21 16:39:37.929] [+   0.001s] [C5      ] [TAMPON  ] A tamponu BOŞ (0/5), C5 öğe bekliyor
+[2026-12-21 16:39:37.929] [+   0.001s] [DEDEKTOR] [DEADLOCK] Kilitlenme dedektörü başladı (bekleme grafiği analizi, periyot 20 ms)
+[2026-12-21 16:39:37.939] [+   0.011s] [P1      ] [URETIM  ] P1, 857 değerini üretti (#2)
+[2026-12-21 16:39:37.939] [+   0.011s] [P1      ] [SEMAFOR ] P1, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.939] [+   0.011s] [P1      ] [BEKLEME ] P1, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:37.939] [+   0.011s] [P2      ] [URETIM  ] P2, 682 değerini üretti (#2)
+[2026-12-21 16:39:37.939] [+   0.011s] [P2      ] [SEMAFOR ] P2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.939] [+   0.011s] [P2      ] [BEKLEME ] P2, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:37.939] [+   0.011s] [P3      ] [URETIM  ] P3, 330 değerini üretti (#2)
+[2026-12-21 16:39:37.939] [+   0.011s] [P3      ] [SEMAFOR ] P3, sem_wait(B.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.939] [+   0.011s] [P3      ] [BEKLEME ] P3, B kilidini bekliyor (sahibi: C2)
+[2026-12-21 16:39:37.939] [+   0.011s] [P4      ] [URETIM  ] P4, 61 değerini üretti (#2)
+[2026-12-21 16:39:37.939] [+   0.011s] [P4      ] [SEMAFOR ] P4, sem_wait(B.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.939] [+   0.011s] [P4      ] [BEKLEME ] P4, B kilidini bekliyor (sahibi: C2)
+[2026-12-21 16:39:37.939] [+   0.011s] [C1      ] [BEKLEME ] C1, B kilidini bekliyor (sahibi: C2)
+[2026-12-21 16:39:37.939] [+   0.011s] [C2      ] [BEKLEME ] C2, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:37.949] [+   0.021s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A kilidi C1 tarafından tutuluyor, 4 iş parçacığı bekliyor (P1,P2,C2,C3)
+[2026-12-21 16:39:37.949] [+   0.021s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B kilidi C2 tarafından tutuluyor, 4 iş parçacığı bekliyor (P3,P4,C1,C4)
+[2026-12-21 16:39:37.970] [+   0.042s] [DEDEKTOR] [DEADLOCK] !!! KİLİTLENME (DEADLOCK) TESPİT EDİLDİ #1  (t=0.042 s, tespit gecikmesi 30.5 ms)
+[2026-12-21 16:39:37.970] [+   0.042s] [DEDEKTOR] [DEADLOCK] !!! Döngüsel bekleme (kilit döngüsü): C1 -> C2 -> C1
+[2026-12-21 16:39:37.970] [+   0.042s] [DEDEKTOR] [DEADLOCK] !!!   C1: A kilidini TUTUYOR, B kilidini BEKLİYOR (sahibi C2), 0.03 s'dir
+[2026-12-21 16:39:37.970] [+   0.042s] [DEDEKTOR] [DEADLOCK] !!!   C2: B kilidini TUTUYOR, A kilidini BEKLİYOR (sahibi C1), 0.03 s'dir
+[2026-12-21 16:39:37.970] [+   0.042s] [DEDEKTOR] [DEADLOCK] !!! Kilitlenme nedeniyle bloke olan diğer iş parçacıkları (7): P1(A kilidi), P2(A kilidi), P3(B kilidi), P4(B kilidi), C3(A kilidi), C4(B kilidi), C5(A öğe)
+[2026-12-21 16:39:37.970] [+   0.042s] [DEDEKTOR] [DEADLOCK] !!! Bekleme grafiği kenarları: P1->C1 P2->C1 P3->C2 P4->C2 C1->C2 C2->C1 C3->C1 C4->C2 C5->P1 C5->P2 C5->C2
+[2026-12-21 16:39:37.970] [+   0.042s] [DEDEKTOR] [DEADLOCK] !!!   Kaynak A kilidi: sahibi C1, bekleyen 4 iş parçacığı (çekişme)
+[2026-12-21 16:39:37.970] [+   0.042s] [DEDEKTOR] [DEADLOCK] !!!   Kaynak B kilidi: sahibi C2, bekleyen 4 iş parçacığı (çekişme)
+[2026-12-21 16:39:37.970] [+   0.042s] [DEDEKTOR] [DEADLOCK] !!! Kurtarma: C2 kurban seçildi; tuttuğu kilidi bırakıp işlemini geri alması istendi
+[2026-12-21 16:39:37.979] [+   0.051s] [C2      ] [KILIT   ] UYARI: C2, A kilidini beklemeyi bıraktı (kurtarma: işlem geri alınacak)
+[2026-12-21 16:39:37.979] [+   0.051s] [C2      ] [KILIT   ] C2, B kilidini bıraktı
+[2026-12-21 16:39:37.979] [+   0.051s] [C2      ] [SEMAFOR ] C2, sem_post(B.dolu_yer)
+[2026-12-21 16:39:37.979] [+   0.051s] [C2      ] [SEMAFOR ] C2, sem_post(A.bos_yer)
+[2026-12-21 16:39:37.979] [+   0.051s] [C2      ] [DEADLOCK] UYARI: C2 işlemini geri aldı (kilit bırakıldı, öğe/yer iade edildi), 15 ms geri çekiliyor
+[2026-12-21 16:39:37.979] [+   0.051s] [C4      ] [KILIT   ] C4, B kilidini aldı
+[2026-12-21 16:39:37.979] [+   0.051s] [C4      ] [TAMPON  ] C4, 577 değerini B tamponundan aldı (doluluk 1/5)
+[2026-12-21 16:39:37.979] [+   0.051s] [C4      ] [KILIT   ] C4, B kilidini bıraktı
+[2026-12-21 16:39:37.979] [+   0.051s] [C4      ] [SEMAFOR ] C4, sem_post(B.bos_yer)
+[2026-12-21 16:39:37.979] [+   0.051s] [C4      ] [TUKETIM ] C4, 577 değerini tüketti (B tamponundan)
+[2026-12-21 16:39:37.979] [+   0.051s] [P3      ] [KILIT   ] P3, B kilidini aldı
+[2026-12-21 16:39:37.979] [+   0.051s] [P3      ] [TAMPON  ] P3, 330 değerini B tamponuna ekledi (doluluk 2/5)
+[2026-12-21 16:39:37.979] [+   0.051s] [P3      ] [KILIT   ] P3, B kilidini bıraktı
+[2026-12-21 16:39:37.979] [+   0.051s] [P3      ] [SEMAFOR ] P3, sem_post(B.dolu_yer)
+[2026-12-21 16:39:37.979] [+   0.051s] [P4      ] [KILIT   ] P4, B kilidini aldı
+[2026-12-21 16:39:37.979] [+   0.051s] [P4      ] [TAMPON  ] P4, 61 değerini B tamponuna ekledi (doluluk 3/5)
+[2026-12-21 16:39:37.979] [+   0.051s] [P4      ] [KILIT   ] P4, B kilidini bıraktı
+[2026-12-21 16:39:37.979] [+   0.051s] [P4      ] [SEMAFOR ] P4, sem_post(B.dolu_yer)
+[2026-12-21 16:39:37.980] [+   0.051s] [C1      ] [KILIT   ] C1, B kilidini aldı
+[2026-12-21 16:39:37.980] [+   0.051s] [C1      ] [TUKETIM ] C1, 938 değerini A tamponundan tüketti, işleyip 1877 olarak B tamponuna üretti (iki kilit tutularak)
+[2026-12-21 16:39:37.980] [+   0.051s] [C1      ] [KILIT   ] C1, B kilidini bıraktı
+[2026-12-21 16:39:37.980] [+   0.051s] [C1      ] [KILIT   ] C1, A kilidini bıraktı
+[2026-12-21 16:39:37.980] [+   0.051s] [C1      ] [SEMAFOR ] C1, sem_post(A.bos_yer)
+[2026-12-21 16:39:37.980] [+   0.051s] [C1      ] [SEMAFOR ] C1, sem_post(B.dolu_yer)
+[2026-12-21 16:39:37.980] [+   0.051s] [C1      ] [TAMPON  ] A tamponu BOŞ (0/5), C1 öğe bekliyor
+[2026-12-21 16:39:37.980] [+   0.051s] [C3      ] [KILIT   ] C3, A kilidini aldı
+[2026-12-21 16:39:37.980] [+   0.051s] [C3      ] [TAMPON  ] C3, 537 değerini A tamponundan aldı (doluluk 0/5)
+[2026-12-21 16:39:37.980] [+   0.051s] [C3      ] [KILIT   ] C3, A kilidini bıraktı
+[2026-12-21 16:39:37.980] [+   0.051s] [C3      ] [SEMAFOR ] C3, sem_post(A.bos_yer)
+[2026-12-21 16:39:37.980] [+   0.051s] [C3      ] [TUKETIM ] C3, 537 değerini tüketti (A tamponundan)
+[2026-12-21 16:39:37.980] [+   0.051s] [P1      ] [KILIT   ] P1, A kilidini aldı
+[2026-12-21 16:39:37.980] [+   0.051s] [P1      ] [TAMPON  ] P1, 857 değerini A tamponuna ekledi (doluluk 1/5)
+[2026-12-21 16:39:37.980] [+   0.051s] [P1      ] [KILIT   ] P1, A kilidini bıraktı
+[2026-12-21 16:39:37.980] [+   0.051s] [P1      ] [SEMAFOR ] P1, sem_post(A.dolu_yer)
+[2026-12-21 16:39:37.980] [+   0.051s] [C5      ] [SEMAFOR ] C5, sem_wait(A.dolu_yer) -> 50.378 ms bekledikten sonra geçti
+[2026-12-21 16:39:37.980] [+   0.051s] [P2      ] [KILIT   ] P2, A kilidini aldı
+[2026-12-21 16:39:37.980] [+   0.052s] [P2      ] [TAMPON  ] P2, 682 değerini A tamponuna ekledi (doluluk 2/5)
+[2026-12-21 16:39:37.980] [+   0.052s] [P2      ] [KILIT   ] P2, A kilidini bıraktı
+[2026-12-21 16:39:37.980] [+   0.052s] [P2      ] [SEMAFOR ] P2, sem_post(A.dolu_yer)
+[2026-12-21 16:39:37.980] [+   0.051s] [C5      ] [BEKLEME ] C5, A kilidini bekliyor (sahibi: P2)
+[2026-12-21 16:39:37.980] [+   0.052s] [C5      ] [KILIT   ] C5, A kilidini aldı
+[2026-12-21 16:39:37.980] [+   0.052s] [C5      ] [TAMPON  ] C5, 857 değerini A tamponundan aldı (doluluk 1/5)
+[2026-12-21 16:39:37.980] [+   0.052s] [C5      ] [KILIT   ] C5, A kilidini bıraktı
+[2026-12-21 16:39:37.980] [+   0.052s] [C5      ] [SEMAFOR ] C5, sem_post(A.bos_yer)
+[2026-12-21 16:39:37.980] [+   0.052s] [C5      ] [TUKETIM ] C5, 857 değerini tüketti (A tamponundan)
+[2026-12-21 16:39:37.980] [+   0.052s] [C1      ] [SEMAFOR ] C1, sem_wait(A.dolu_yer) -> 0.107 ms bekledikten sonra geçti
+[2026-12-21 16:39:37.980] [+   0.052s] [C1      ] [SEMAFOR ] C1, sem_wait(B.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.980] [+   0.052s] [C1      ] [KILIT   ] C1, A kilidini aldı
+[2026-12-21 16:39:37.990] [+   0.061s] [C4      ] [SEMAFOR ] C4, sem_wait(B.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:37.990] [+   0.061s] [C4      ] [KILIT   ] C4, B kilidini aldı
+[2026-12-21 16:39:37.990] [+   0.061s] [C4      ] [TAMPON  ] C4, 463 değerini B tamponundan aldı (doluluk 3/5)
+[2026-12-21 16:39:37.990] [+   0.061s] [C4      ] [KILIT   ] C4, B kilidini bıraktı
+[2026-12-21 16:39:37.990] [+   0.061s] [C4      ] [SEMAFOR ] C4, sem_post(B.bos_yer)
+[2026-12-21 16:39:37.990] [+   0.061s] [C4      ] [TUKETIM ] C4, 463 değerini tüketti (B tamponundan)
+[2026-12-21 16:39:37.990] [+   0.061s] [P4      ] [URETIM  ] P4, 321 değerini üretti (#3)
+[2026-12-21 16:39:37.990] [+   0.061s] [P4      ] [SEMAFOR ] P4, sem_wait(B.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.990] [+   0.061s] [P4      ] [KILIT   ] P4, B kilidini aldı
+[2026-12-21 16:39:37.990] [+   0.061s] [P4      ] [TAMPON  ] P4, 321 değerini B tamponuna ekledi (doluluk 4/5)
+[2026-12-21 16:39:37.990] [+   0.061s] [P4      ] [KILIT   ] P4, B kilidini bıraktı
+[2026-12-21 16:39:37.990] [+   0.061s] [P4      ] [SEMAFOR ] P4, sem_post(B.dolu_yer)
+[2026-12-21 16:39:37.990] [+   0.062s] [C3      ] [TAMPON  ] A tamponu BOŞ (0/5), C3 öğe bekliyor
+[2026-12-21 16:39:37.990] [+   0.062s] [P3      ] [URETIM  ] P3, 951 değerini üretti (#3)
+[2026-12-21 16:39:37.990] [+   0.062s] [P3      ] [TAMPON  ] B tamponu DOLU (5/5), P3 boş yer bekliyor
+[2026-12-21 16:39:37.990] [+   0.062s] [P1      ] [URETIM  ] P1, 486 değerini üretti (#3)
+[2026-12-21 16:39:37.990] [+   0.062s] [P1      ] [SEMAFOR ] P1, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.990] [+   0.062s] [P1      ] [BEKLEME ] P1, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:37.990] [+   0.062s] [C5      ] [TAMPON  ] A tamponu BOŞ (0/5), C5 öğe bekliyor
+[2026-12-21 16:39:37.990] [+   0.062s] [C1      ] [KILIT   ] C1, B kilidini aldı
+[2026-12-21 16:39:37.990] [+   0.062s] [C1      ] [TUKETIM ] C1, 682 değerini A tamponundan tüketti, işleyip 1365 olarak B tamponuna üretti (iki kilit tutularak)
+[2026-12-21 16:39:37.990] [+   0.062s] [C1      ] [KILIT   ] C1, B kilidini bıraktı
+[2026-12-21 16:39:37.990] [+   0.062s] [C1      ] [KILIT   ] C1, A kilidini bıraktı
+[2026-12-21 16:39:37.990] [+   0.062s] [C1      ] [SEMAFOR ] C1, sem_post(A.bos_yer)
+[2026-12-21 16:39:37.990] [+   0.062s] [C1      ] [SEMAFOR ] C1, sem_post(B.dolu_yer)
+[2026-12-21 16:39:37.990] [+   0.062s] [C1      ] [TAMPON  ] A tamponu BOŞ (0/5), C1 öğe bekliyor
+[2026-12-21 16:39:37.990] [+   0.062s] [P1      ] [KILIT   ] P1, A kilidini aldı
+[2026-12-21 16:39:37.990] [+   0.062s] [P1      ] [TAMPON  ] P1, 486 değerini A tamponuna ekledi (doluluk 1/5)
+[2026-12-21 16:39:37.990] [+   0.062s] [P1      ] [KILIT   ] P1, A kilidini bıraktı
+[2026-12-21 16:39:37.990] [+   0.062s] [P1      ] [SEMAFOR ] P1, sem_post(A.dolu_yer)
+[2026-12-21 16:39:37.990] [+   0.062s] [C3      ] [SEMAFOR ] C3, sem_wait(A.dolu_yer) -> 0.138 ms bekledikten sonra geçti
+[2026-12-21 16:39:37.990] [+   0.062s] [C3      ] [KILIT   ] C3, A kilidini aldı
+[2026-12-21 16:39:37.990] [+   0.062s] [C3      ] [TAMPON  ] C3, 486 değerini A tamponundan aldı (doluluk 0/5)
+[2026-12-21 16:39:37.990] [+   0.062s] [C3      ] [KILIT   ] C3, A kilidini bıraktı
+[2026-12-21 16:39:37.990] [+   0.062s] [C3      ] [SEMAFOR ] C3, sem_post(A.bos_yer)
+[2026-12-21 16:39:37.990] [+   0.062s] [C3      ] [TUKETIM ] C3, 486 değerini tüketti (A tamponundan)
+[2026-12-21 16:39:37.990] [+   0.062s] [P2      ] [URETIM  ] P2, 698 değerini üretti (#3)
+[2026-12-21 16:39:37.990] [+   0.062s] [P2      ] [SEMAFOR ] P2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.990] [+   0.062s] [P2      ] [KILIT   ] P2, A kilidini aldı
+[2026-12-21 16:39:37.990] [+   0.062s] [P2      ] [TAMPON  ] P2, 698 değerini A tamponuna ekledi (doluluk 1/5)
+[2026-12-21 16:39:37.990] [+   0.062s] [P2      ] [KILIT   ] P2, A kilidini bıraktı
+[2026-12-21 16:39:37.990] [+   0.062s] [P2      ] [SEMAFOR ] P2, sem_post(A.dolu_yer)
+[2026-12-21 16:39:37.990] [+   0.062s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A tamponunda öğe için 2 iş parçacığı bekliyor (C1,C5)
+[2026-12-21 16:39:37.990] [+   0.062s] [DEDEKTOR] [DEADLOCK] Kilitlenme sona erdi (döngü çözüldü), süre 40.3 ms
+[2026-12-21 16:39:37.990] [+   0.062s] [C5      ] [SEMAFOR ] C5, sem_wait(A.dolu_yer) -> 0.137 ms bekledikten sonra geçti
+[2026-12-21 16:39:37.990] [+   0.062s] [C5      ] [KILIT   ] C5, A kilidini aldı
+[2026-12-21 16:39:37.990] [+   0.062s] [C5      ] [TAMPON  ] C5, 698 değerini A tamponundan aldı (doluluk 0/5)
+[2026-12-21 16:39:37.990] [+   0.062s] [C5      ] [KILIT   ] C5, A kilidini bıraktı
+[2026-12-21 16:39:37.990] [+   0.062s] [C5      ] [SEMAFOR ] C5, sem_post(A.bos_yer)
+[2026-12-21 16:39:37.990] [+   0.062s] [C5      ] [TUKETIM ] C5, 698 değerini tüketti (A tamponundan)
+[2026-12-21 16:39:37.995] [+   0.067s] [C2      ] [SEMAFOR ] C2, sem_wait(B.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:37.995] [+   0.067s] [C2      ] [SEMAFOR ] C2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:37.995] [+   0.067s] [C2      ] [KILIT   ] C2, B kilidini aldı
+[2026-12-21 16:39:38.000] [+   0.072s] [C4      ] [SEMAFOR ] C4, sem_wait(B.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.000] [+   0.072s] [C4      ] [BEKLEME ] C4, B kilidini bekliyor (sahibi: C2)
+[2026-12-21 16:39:38.000] [+   0.072s] [P4      ] [URETIM  ] P4, 271 değerini üretti (#4)
+[2026-12-21 16:39:38.000] [+   0.072s] [P4      ] [TAMPON  ] B tamponu DOLU (5/5), P4 boş yer bekliyor
+[2026-12-21 16:39:38.000] [+   0.072s] [C3      ] [TAMPON  ] A tamponu BOŞ (0/5), C3 öğe bekliyor
+[2026-12-21 16:39:38.000] [+   0.072s] [C5      ] [TAMPON  ] A tamponu BOŞ (0/5), C5 öğe bekliyor
+[2026-12-21 16:39:38.000] [+   0.072s] [P1      ] [URETIM  ] P1, 820 değerini üretti (#4)
+[2026-12-21 16:39:38.000] [+   0.072s] [P1      ] [SEMAFOR ] P1, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:38.000] [+   0.072s] [P1      ] [KILIT   ] P1, A kilidini aldı
+[2026-12-21 16:39:38.000] [+   0.072s] [P1      ] [TAMPON  ] P1, 820 değerini A tamponuna ekledi (doluluk 1/5)
+[2026-12-21 16:39:38.000] [+   0.072s] [P1      ] [KILIT   ] P1, A kilidini bıraktı
+[2026-12-21 16:39:38.000] [+   0.072s] [P1      ] [SEMAFOR ] P1, sem_post(A.dolu_yer)
+[2026-12-21 16:39:38.000] [+   0.072s] [C1      ] [SEMAFOR ] C1, sem_wait(A.dolu_yer) -> 10.236 ms bekledikten sonra geçti
+[2026-12-21 16:39:38.000] [+   0.072s] [C1      ] [TAMPON  ] B tamponu DOLU (5/5), C1 boş yer bekliyor
+[2026-12-21 16:39:38.000] [+   0.072s] [P2      ] [URETIM  ] P2, 375 değerini üretti (#4)
+[2026-12-21 16:39:38.000] [+   0.072s] [P2      ] [SEMAFOR ] P2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:38.000] [+   0.072s] [P2      ] [KILIT   ] P2, A kilidini aldı
+[2026-12-21 16:39:38.000] [+   0.072s] [P2      ] [TAMPON  ] P2, 375 değerini A tamponuna ekledi (doluluk 2/5)
+[2026-12-21 16:39:38.000] [+   0.072s] [P2      ] [KILIT   ] P2, A kilidini bıraktı
+[2026-12-21 16:39:38.000] [+   0.072s] [P2      ] [SEMAFOR ] P2, sem_post(A.dolu_yer)
+[2026-12-21 16:39:38.000] [+   0.072s] [C3      ] [SEMAFOR ] C3, sem_wait(A.dolu_yer) -> 0.218 ms bekledikten sonra geçti
+[2026-12-21 16:39:38.000] [+   0.072s] [C3      ] [KILIT   ] C3, A kilidini aldı
+[2026-12-21 16:39:38.000] [+   0.072s] [C3      ] [TAMPON  ] C3, 820 değerini A tamponundan aldı (doluluk 1/5)
+[2026-12-21 16:39:38.000] [+   0.072s] [C3      ] [KILIT   ] C3, A kilidini bıraktı
+[2026-12-21 16:39:38.000] [+   0.072s] [C3      ] [SEMAFOR ] C3, sem_post(A.bos_yer)
+[2026-12-21 16:39:38.000] [+   0.072s] [C3      ] [TUKETIM ] C3, 820 değerini tüketti (A tamponundan)
+[2026-12-21 16:39:38.005] [+   0.077s] [C2      ] [KILIT   ] C2, A kilidini aldı
+[2026-12-21 16:39:38.005] [+   0.077s] [C2      ] [TUKETIM ] C2, 330 değerini B tamponundan tüketti, işleyip 661 olarak A tamponuna üretti (iki kilit tutularak)
+[2026-12-21 16:39:38.005] [+   0.077s] [C2      ] [KILIT   ] C2, A kilidini bıraktı
+[2026-12-21 16:39:38.005] [+   0.077s] [C2      ] [KILIT   ] C2, B kilidini bıraktı
+[2026-12-21 16:39:38.005] [+   0.077s] [C2      ] [SEMAFOR ] C2, sem_post(B.bos_yer)
+[2026-12-21 16:39:38.005] [+   0.077s] [C2      ] [SEMAFOR ] C2, sem_post(A.dolu_yer)
+[2026-12-21 16:39:38.005] [+   0.077s] [C2      ] [SEMAFOR ] C2, sem_wait(B.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.005] [+   0.077s] [C2      ] [SEMAFOR ] C2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:38.005] [+   0.077s] [C2      ] [KILIT   ] C2, B kilidini aldı
+[2026-12-21 16:39:38.005] [+   0.077s] [P3      ] [SEMAFOR ] P3, sem_wait(B.bos_yer) -> 15.167 ms bekledikten sonra geçti
+[2026-12-21 16:39:38.005] [+   0.077s] [P3      ] [BEKLEME ] P3, B kilidini bekliyor (sahibi: C2)
+[2026-12-21 16:39:38.005] [+   0.077s] [C5      ] [SEMAFOR ] C5, sem_wait(A.dolu_yer) -> 4.981 ms bekledikten sonra geçti
+[2026-12-21 16:39:38.005] [+   0.077s] [C5      ] [KILIT   ] C5, A kilidini aldı
+[2026-12-21 16:39:38.005] [+   0.077s] [C5      ] [TAMPON  ] C5, 375 değerini A tamponundan aldı (doluluk 1/5)
+[2026-12-21 16:39:38.005] [+   0.077s] [C5      ] [KILIT   ] C5, A kilidini bıraktı
+[2026-12-21 16:39:38.005] [+   0.077s] [C5      ] [SEMAFOR ] C5, sem_post(A.bos_yer)
+[2026-12-21 16:39:38.005] [+   0.077s] [C5      ] [TUKETIM ] C5, 375 değerini tüketti (A tamponundan)
+[2026-12-21 16:39:38.010] [+   0.082s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: B tamponunda boş yer için 2 iş parçacığı bekliyor (P4,C1)
+[2026-12-21 16:39:38.010] [+   0.082s] [P1      ] [URETIM  ] P1, 287 değerini üretti (#5)
+[2026-12-21 16:39:38.010] [+   0.082s] [P1      ] [SEMAFOR ] P1, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:38.010] [+   0.082s] [P1      ] [KILIT   ] P1, A kilidini aldı
+[2026-12-21 16:39:38.010] [+   0.082s] [P1      ] [TAMPON  ] P1, 287 değerini A tamponuna ekledi (doluluk 2/5)
+[2026-12-21 16:39:38.010] [+   0.082s] [P1      ] [KILIT   ] P1, A kilidini bıraktı
+[2026-12-21 16:39:38.010] [+   0.082s] [P1      ] [SEMAFOR ] P1, sem_post(A.dolu_yer)
+[2026-12-21 16:39:38.010] [+   0.082s] [C3      ] [SEMAFOR ] C3, sem_wait(A.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.010] [+   0.082s] [C3      ] [KILIT   ] C3, A kilidini aldı
+[2026-12-21 16:39:38.010] [+   0.082s] [C3      ] [TAMPON  ] C3, 661 değerini A tamponundan aldı (doluluk 1/5)
+[2026-12-21 16:39:38.010] [+   0.082s] [C3      ] [KILIT   ] C3, A kilidini bıraktı
+[2026-12-21 16:39:38.010] [+   0.082s] [C3      ] [SEMAFOR ] C3, sem_post(A.bos_yer)
+[2026-12-21 16:39:38.010] [+   0.082s] [C3      ] [TUKETIM ] C3, 661 değerini tüketti (A tamponundan)
+[2026-12-21 16:39:38.010] [+   0.082s] [P2      ] [URETIM  ] P2, 813 değerini üretti (#5)
+[2026-12-21 16:39:38.010] [+   0.082s] [P2      ] [SEMAFOR ] P2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:38.010] [+   0.082s] [P2      ] [KILIT   ] P2, A kilidini aldı
+[2026-12-21 16:39:38.010] [+   0.082s] [P2      ] [TAMPON  ] P2, 813 değerini A tamponuna ekledi (doluluk 2/5)
+[2026-12-21 16:39:38.010] [+   0.082s] [P2      ] [KILIT   ] P2, A kilidini bıraktı
+[2026-12-21 16:39:38.010] [+   0.082s] [P2      ] [SEMAFOR ] P2, sem_post(A.dolu_yer)
+[2026-12-21 16:39:38.015] [+   0.087s] [C2      ] [KILIT   ] C2, A kilidini aldı
+[2026-12-21 16:39:38.015] [+   0.087s] [C2      ] [TUKETIM ] C2, 61 değerini B tamponundan tüketti, işleyip 123 olarak A tamponuna üretti (iki kilit tutularak)
+[2026-12-21 16:39:38.015] [+   0.087s] [C2      ] [KILIT   ] C2, A kilidini bıraktı
+[2026-12-21 16:39:38.015] [+   0.087s] [C2      ] [KILIT   ] C2, B kilidini bıraktı
+[2026-12-21 16:39:38.015] [+   0.087s] [C2      ] [SEMAFOR ] C2, sem_post(B.bos_yer)
+[2026-12-21 16:39:38.015] [+   0.087s] [C2      ] [SEMAFOR ] C2, sem_post(A.dolu_yer)
+[2026-12-21 16:39:38.015] [+   0.087s] [C2      ] [SEMAFOR ] C2, sem_wait(B.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.015] [+   0.087s] [C2      ] [SEMAFOR ] C2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:38.015] [+   0.087s] [C2      ] [KILIT   ] C2, B kilidini aldı
+[2026-12-21 16:39:38.015] [+   0.087s] [P4      ] [SEMAFOR ] P4, sem_wait(B.bos_yer) -> 15.346 ms bekledikten sonra geçti
+[2026-12-21 16:39:38.015] [+   0.087s] [P4      ] [BEKLEME ] P4, B kilidini bekliyor (sahibi: C2)
+[2026-12-21 16:39:38.015] [+   0.087s] [C5      ] [SEMAFOR ] C5, sem_wait(A.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.015] [+   0.087s] [C5      ] [KILIT   ] C5, A kilidini aldı
+[2026-12-21 16:39:38.015] [+   0.087s] [C5      ] [TAMPON  ] C5, 287 değerini A tamponundan aldı (doluluk 2/5)
+[2026-12-21 16:39:38.015] [+   0.087s] [C5      ] [KILIT   ] C5, A kilidini bıraktı
+[2026-12-21 16:39:38.015] [+   0.087s] [C5      ] [SEMAFOR ] C5, sem_post(A.bos_yer)
+[2026-12-21 16:39:38.015] [+   0.087s] [C5      ] [TUKETIM ] C5, 287 değerini tüketti (A tamponundan)
+[2026-12-21 16:39:38.020] [+   0.092s] [P1      ] [URETIM  ] P1, 733 değerini üretti (#6)
+[2026-12-21 16:39:38.020] [+   0.092s] [P1      ] [SEMAFOR ] P1, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:38.020] [+   0.092s] [P1      ] [KILIT   ] P1, A kilidini aldı
+[2026-12-21 16:39:38.020] [+   0.092s] [P1      ] [TAMPON  ] P1, 733 değerini A tamponuna ekledi (doluluk 3/5)
+[2026-12-21 16:39:38.020] [+   0.092s] [P1      ] [KILIT   ] P1, A kilidini bıraktı
+[2026-12-21 16:39:38.020] [+   0.092s] [P1      ] [SEMAFOR ] P1, sem_post(A.dolu_yer)
+[2026-12-21 16:39:38.020] [+   0.092s] [C3      ] [SEMAFOR ] C3, sem_wait(A.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.020] [+   0.092s] [C3      ] [KILIT   ] C3, A kilidini aldı
+[2026-12-21 16:39:38.020] [+   0.092s] [C3      ] [TAMPON  ] C3, 813 değerini A tamponundan aldı (doluluk 2/5)
+[2026-12-21 16:39:38.020] [+   0.092s] [C3      ] [KILIT   ] C3, A kilidini bıraktı
+[2026-12-21 16:39:38.020] [+   0.092s] [C3      ] [SEMAFOR ] C3, sem_post(A.bos_yer)
+[2026-12-21 16:39:38.020] [+   0.092s] [C3      ] [TUKETIM ] C3, 813 değerini tüketti (A tamponundan)
+[2026-12-21 16:39:38.020] [+   0.092s] [P2      ] [URETIM  ] P2, 867 değerini üretti (#6)
+[2026-12-21 16:39:38.020] [+   0.092s] [P2      ] [SEMAFOR ] P2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:38.020] [+   0.092s] [P2      ] [KILIT   ] P2, A kilidini aldı
+[2026-12-21 16:39:38.020] [+   0.092s] [P2      ] [TAMPON  ] P2, 867 değerini A tamponuna ekledi (doluluk 3/5)
+[2026-12-21 16:39:38.020] [+   0.092s] [P2      ] [KILIT   ] P2, A kilidini bıraktı
+[2026-12-21 16:39:38.020] [+   0.092s] [P2      ] [SEMAFOR ] P2, sem_post(A.dolu_yer)
+[2026-12-21 16:39:38.025] [+   0.097s] [C2      ] [KILIT   ] C2, A kilidini aldı
+[2026-12-21 16:39:38.025] [+   0.097s] [C2      ] [TUKETIM ] C2, 1877 değerini B tamponundan tüketti, işleyip 3755 olarak A tamponuna üretti (iki kilit tutularak)
+[2026-12-21 16:39:38.025] [+   0.097s] [C2      ] [KILIT   ] C2, A kilidini bıraktı
+[2026-12-21 16:39:38.025] [+   0.097s] [C2      ] [KILIT   ] C2, B kilidini bıraktı
+[2026-12-21 16:39:38.025] [+   0.097s] [C2      ] [SEMAFOR ] C2, sem_post(B.bos_yer)
+[2026-12-21 16:39:38.025] [+   0.097s] [P4      ] [KILIT   ] P4, B kilidini aldı
+[2026-12-21 16:39:38.025] [+   0.097s] [P4      ] [TAMPON  ] P4, 271 değerini B tamponuna ekledi (doluluk 3/5)
+[2026-12-21 16:39:38.025] [+   0.097s] [P4      ] [KILIT   ] P4, B kilidini bıraktı
+[2026-12-21 16:39:38.025] [+   0.097s] [C2      ] [SEMAFOR ] C2, sem_post(A.dolu_yer)
+[2026-12-21 16:39:38.025] [+   0.097s] [C2      ] [SEMAFOR ] C2, sem_wait(B.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.025] [+   0.097s] [C2      ] [SEMAFOR ] C2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:38.025] [+   0.097s] [C2      ] [KILIT   ] C2, B kilidini aldı
+[2026-12-21 16:39:38.025] [+   0.097s] [P4      ] [SEMAFOR ] P4, sem_post(B.dolu_yer)
+[2026-12-21 16:39:38.025] [+   0.097s] [C1      ] [SEMAFOR ] C1, sem_wait(B.bos_yer) -> 25.253 ms bekledikten sonra geçti
+[2026-12-21 16:39:38.025] [+   0.097s] [C1      ] [KILIT   ] C1, A kilidini aldı
+[2026-12-21 16:39:38.025] [+   0.097s] [C5      ] [SEMAFOR ] C5, sem_wait(A.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.025] [+   0.097s] [C5      ] [BEKLEME ] C5, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:38.030] [+   0.102s] [P1      ] [URETIM  ] P1, 544 değerini üretti (#7)
+[2026-12-21 16:39:38.030] [+   0.102s] [P1      ] [TAMPON  ] A tamponu DOLU (5/5), P1 boş yer bekliyor
+[2026-12-21 16:39:38.030] [+   0.102s] [C3      ] [SEMAFOR ] C3, sem_wait(A.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.030] [+   0.102s] [C3      ] [BEKLEME ] C3, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:38.030] [+   0.102s] [P2      ] [URETIM  ] P2, 241 değerini üretti (#7)
+[2026-12-21 16:39:38.030] [+   0.102s] [P2      ] [TAMPON  ] A tamponu DOLU (5/5), P2 boş yer bekliyor
+[2026-12-21 16:39:38.035] [+   0.107s] [P4      ] [URETIM  ] P4, 252 değerini üretti (#5)
+[2026-12-21 16:39:38.035] [+   0.107s] [P4      ] [TAMPON  ] B tamponu DOLU (5/5), P4 boş yer bekliyor
+[2026-12-21 16:39:38.035] [+   0.107s] [C1      ] [BEKLEME ] C1, B kilidini bekliyor (sahibi: C2)
+[2026-12-21 16:39:38.035] [+   0.107s] [C2      ] [BEKLEME ] C2, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:38.051] [+   0.123s] [DEDEKTOR] [DEADLOCK] Kaynak çekişmesi: A tamponunda boş yer için 2 iş parçacığı bekliyor (P1,P2)
+[2026-12-21 16:39:38.071] [+   0.143s] [DEDEKTOR] [DEADLOCK] !!! KİLİTLENME (DEADLOCK) TESPİT EDİLDİ #2  (t=0.143 s, tespit gecikmesi 35.8 ms)
+[2026-12-21 16:39:38.071] [+   0.143s] [DEDEKTOR] [DEADLOCK] !!! Döngüsel bekleme (kilit döngüsü): C2 -> C1 -> C2
+[2026-12-21 16:39:38.071] [+   0.143s] [DEDEKTOR] [DEADLOCK] !!!   C2: B kilidini TUTUYOR, A kilidini BEKLİYOR (sahibi C1), 0.04 s'dir
+[2026-12-21 16:39:38.071] [+   0.143s] [DEDEKTOR] [DEADLOCK] !!!   C1: A kilidini TUTUYOR, B kilidini BEKLİYOR (sahibi C2), 0.04 s'dir
+[2026-12-21 16:39:38.071] [+   0.143s] [DEDEKTOR] [DEADLOCK] !!! Kilitlenme nedeniyle bloke olan diğer iş parçacıkları (7): P1(A yer), P2(A yer), P3(B kilidi), P4(B yer), C3(A kilidi), C4(B kilidi), C5(A kilidi)
+[2026-12-21 16:39:38.071] [+   0.143s] [DEDEKTOR] [DEADLOCK] !!! Bekleme grafiği kenarları: P1->C1 P1->C3 P1->C5 P2->C1 P2->C3 P2->C5 P3->C2 P4->C2 P4->C4 C1->C2 C2->C1 C3->C1 C4->C2 C5->C1
+[2026-12-21 16:39:38.071] [+   0.143s] [DEDEKTOR] [DEADLOCK] !!!   Kaynak A kilidi: sahibi C1, bekleyen 3 iş parçacığı (çekişme)
+[2026-12-21 16:39:38.071] [+   0.143s] [DEDEKTOR] [DEADLOCK] !!!   Kaynak B kilidi: sahibi C2, bekleyen 3 iş parçacığı (çekişme)
+[2026-12-21 16:39:38.071] [+   0.143s] [DEDEKTOR] [DEADLOCK] !!! Kurtarma: C2 kurban seçildi; tuttuğu kilidi bırakıp işlemini geri alması istendi
+[2026-12-21 16:39:38.076] [+   0.148s] [C2      ] [KILIT   ] UYARI: C2, A kilidini beklemeyi bıraktı (kurtarma: işlem geri alınacak)
+[2026-12-21 16:39:38.076] [+   0.148s] [C2      ] [KILIT   ] C2, B kilidini bıraktı
+[2026-12-21 16:39:38.076] [+   0.148s] [C2      ] [SEMAFOR ] C2, sem_post(B.dolu_yer)
+[2026-12-21 16:39:38.076] [+   0.148s] [C2      ] [SEMAFOR ] C2, sem_post(A.bos_yer)
+[2026-12-21 16:39:38.076] [+   0.148s] [C4      ] [KILIT   ] C4, B kilidini aldı
+[2026-12-21 16:39:38.076] [+   0.148s] [C4      ] [TAMPON  ] C4, 321 değerini B tamponundan aldı (doluluk 2/5)
+[2026-12-21 16:39:38.076] [+   0.148s] [C4      ] [KILIT   ] C4, B kilidini bıraktı
+[2026-12-21 16:39:38.076] [+   0.148s] [C2      ] [DEADLOCK] UYARI: C2 işlemini geri aldı (kilit bırakıldı, öğe/yer iade edildi), 23 ms geri çekiliyor
+[2026-12-21 16:39:38.076] [+   0.148s] [C4      ] [SEMAFOR ] C4, sem_post(B.bos_yer)
+[2026-12-21 16:39:38.076] [+   0.148s] [P1      ] [SEMAFOR ] P1, sem_wait(A.bos_yer) -> 45.532 ms bekledikten sonra geçti
+[2026-12-21 16:39:38.076] [+   0.148s] [P1      ] [BEKLEME ] P1, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:38.076] [+   0.148s] [C4      ] [TUKETIM ] C4, 321 değerini tüketti (B tamponundan)
+[2026-12-21 16:39:38.076] [+   0.148s] [P3      ] [KILIT   ] P3, B kilidini aldı
+[2026-12-21 16:39:38.076] [+   0.148s] [P3      ] [TAMPON  ] P3, 951 değerini B tamponuna ekledi (doluluk 3/5)
+[2026-12-21 16:39:38.076] [+   0.148s] [P3      ] [KILIT   ] P3, B kilidini bıraktı
+[2026-12-21 16:39:38.076] [+   0.148s] [P4      ] [SEMAFOR ] P4, sem_wait(B.bos_yer) -> 40.489 ms bekledikten sonra geçti
+[2026-12-21 16:39:38.076] [+   0.148s] [P4      ] [KILIT   ] P4, B kilidini aldı
+[2026-12-21 16:39:38.076] [+   0.148s] [P4      ] [TAMPON  ] P4, 252 değerini B tamponuna ekledi (doluluk 4/5)
+[2026-12-21 16:39:38.076] [+   0.148s] [P4      ] [KILIT   ] P4, B kilidini bıraktı
+[2026-12-21 16:39:38.076] [+   0.148s] [P3      ] [SEMAFOR ] P3, sem_post(B.dolu_yer)
+[2026-12-21 16:39:38.076] [+   0.148s] [P4      ] [SEMAFOR ] P4, sem_post(B.dolu_yer)
+[2026-12-21 16:39:38.076] [+   0.148s] [C1      ] [KILIT   ] C1, B kilidini aldı
+[2026-12-21 16:39:38.076] [+   0.148s] [C1      ] [TUKETIM ] C1, 123 değerini A tamponundan tüketti, işleyip 247 olarak B tamponuna üretti (iki kilit tutularak)
+[2026-12-21 16:39:38.076] [+   0.148s] [C1      ] [KILIT   ] C1, B kilidini bıraktı
+[2026-12-21 16:39:38.076] [+   0.148s] [C1      ] [KILIT   ] C1, A kilidini bıraktı
+[2026-12-21 16:39:38.076] [+   0.148s] [C1      ] [SEMAFOR ] C1, sem_post(A.bos_yer)
+[2026-12-21 16:39:38.076] [+   0.148s] [C5      ] [KILIT   ] C5, A kilidini aldı
+[2026-12-21 16:39:38.076] [+   0.148s] [C5      ] [TAMPON  ] C5, 733 değerini A tamponundan aldı (doluluk 2/5)
+[2026-12-21 16:39:38.076] [+   0.148s] [C5      ] [KILIT   ] C5, A kilidini bıraktı
+[2026-12-21 16:39:38.076] [+   0.148s] [C1      ] [SEMAFOR ] C1, sem_post(B.dolu_yer)
+[2026-12-21 16:39:38.076] [+   0.148s] [C1      ] [SEMAFOR ] C1, sem_wait(A.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.076] [+   0.148s] [C1      ] [TAMPON  ] B tamponu DOLU (5/5), C1 boş yer bekliyor
+[2026-12-21 16:39:38.076] [+   0.148s] [C5      ] [SEMAFOR ] C5, sem_post(A.bos_yer)
+[2026-12-21 16:39:38.076] [+   0.148s] [C5      ] [TUKETIM ] C5, 733 değerini tüketti (A tamponundan)
+[2026-12-21 16:39:38.076] [+   0.148s] [P2      ] [SEMAFOR ] P2, sem_wait(A.bos_yer) -> 45.410 ms bekledikten sonra geçti
+[2026-12-21 16:39:38.076] [+   0.148s] [P2      ] [KILIT   ] P2, A kilidini aldı
+[2026-12-21 16:39:38.076] [+   0.148s] [P2      ] [TAMPON  ] P2, 241 değerini A tamponuna ekledi (doluluk 3/5)
+[2026-12-21 16:39:38.076] [+   0.148s] [P2      ] [KILIT   ] P2, A kilidini bıraktı
+[2026-12-21 16:39:38.076] [+   0.148s] [P2      ] [SEMAFOR ] P2, sem_post(A.dolu_yer)
+[2026-12-21 16:39:38.076] [+   0.148s] [C3      ] [KILIT   ] C3, A kilidini aldı
+[2026-12-21 16:39:38.076] [+   0.148s] [C3      ] [TAMPON  ] C3, 867 değerini A tamponundan aldı (doluluk 2/5)
+[2026-12-21 16:39:38.076] [+   0.148s] [C3      ] [KILIT   ] C3, A kilidini bıraktı
+[2026-12-21 16:39:38.076] [+   0.148s] [P1      ] [KILIT   ] P1, A kilidini aldı
+[2026-12-21 16:39:38.076] [+   0.148s] [C3      ] [SEMAFOR ] C3, sem_post(A.bos_yer)
+[2026-12-21 16:39:38.076] [+   0.148s] [P1      ] [TAMPON  ] P1, 544 değerini A tamponuna ekledi (doluluk 3/5)
+[2026-12-21 16:39:38.076] [+   0.148s] [C3      ] [TUKETIM ] C3, 867 değerini tüketti (A tamponundan)
+[2026-12-21 16:39:38.076] [+   0.148s] [P1      ] [KILIT   ] P1, A kilidini bıraktı
+[2026-12-21 16:39:38.076] [+   0.148s] [P1      ] [SEMAFOR ] P1, sem_post(A.dolu_yer)
+[2026-12-21 16:39:38.086] [+   0.158s] [P4      ] [URETIM  ] P4, 846 değerini üretti (#6)
+[2026-12-21 16:39:38.086] [+   0.158s] [P4      ] [TAMPON  ] B tamponu DOLU (5/5), P4 boş yer bekliyor
+[2026-12-21 16:39:38.086] [+   0.158s] [P3      ] [URETIM  ] P3, 553 değerini üretti (#4)
+[2026-12-21 16:39:38.086] [+   0.158s] [P3      ] [TAMPON  ] B tamponu DOLU (5/5), P3 boş yer bekliyor
+[2026-12-21 16:39:38.086] [+   0.158s] [C4      ] [SEMAFOR ] C4, sem_wait(B.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.086] [+   0.158s] [C4      ] [KILIT   ] C4, B kilidini aldı
+[2026-12-21 16:39:38.086] [+   0.158s] [C4      ] [TAMPON  ] C4, 1365 değerini B tamponundan aldı (doluluk 4/5)
+[2026-12-21 16:39:38.086] [+   0.158s] [C4      ] [KILIT   ] C4, B kilidini bıraktı
+[2026-12-21 16:39:38.086] [+   0.158s] [C4      ] [SEMAFOR ] C4, sem_post(B.bos_yer)
+[2026-12-21 16:39:38.086] [+   0.158s] [C4      ] [TUKETIM ] C4, 1365 değerini tüketti (B tamponundan)
+[2026-12-21 16:39:38.086] [+   0.158s] [C1      ] [SEMAFOR ] C1, sem_wait(B.bos_yer) -> 10.140 ms bekledikten sonra geçti
+[2026-12-21 16:39:38.086] [+   0.158s] [C1      ] [KILIT   ] C1, A kilidini aldı
+[2026-12-21 16:39:38.086] [+   0.158s] [C5      ] [SEMAFOR ] C5, sem_wait(A.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.086] [+   0.158s] [C5      ] [BEKLEME ] C5, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:38.086] [+   0.158s] [P2      ] [URETIM  ] P2, 180 değerini üretti (#8)
+[2026-12-21 16:39:38.086] [+   0.158s] [P2      ] [SEMAFOR ] P2, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:38.086] [+   0.158s] [P2      ] [BEKLEME ] P2, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:38.086] [+   0.158s] [P1      ] [URETIM  ] P1, 431 değerini üretti (#8)
+[2026-12-21 16:39:38.086] [+   0.158s] [P1      ] [SEMAFOR ] P1, sem_wait(A.bos_yer) -> hemen geçti
+[2026-12-21 16:39:38.086] [+   0.158s] [P1      ] [BEKLEME ] P1, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:38.086] [+   0.158s] [C3      ] [SEMAFOR ] C3, sem_wait(A.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.086] [+   0.158s] [C3      ] [BEKLEME ] C3, A kilidini bekliyor (sahibi: C1)
+[2026-12-21 16:39:38.092] [+   0.164s] [DEDEKTOR] [DEADLOCK] Kilitlenme sona erdi (döngü çözüldü), süre 40.3 ms
+[2026-12-21 16:39:38.096] [+   0.168s] [C4      ] [SEMAFOR ] C4, sem_wait(B.dolu_yer) -> hemen geçti
+[2026-12-21 16:39:38.096] [+   0.168s] [C4      ] [KILIT   ] C4, B kilidini aldı
+[2026-12-21 16:39:38.096] [+   0.168s] [C4      ] [TAMPON  ] C4, 271 değerini B tamponundan aldı (doluluk 3/5)
+[2026-12-21 16:39:38.096] [+   0.168s] [C4      ] [KILIT   ] C4, B kilidini bıraktı
+[2026-12-21 16:39:38.096] [+   0.168s] [C4      ] [SEMAFOR ] C4, sem_post(B.bos_yer)
+[2026-12-21 16:39:38.096] [+   0.168s] [C4      ] [TUKETIM ] C4, 271 değerini tüketti (B tamponundan)
+[2026-12-21 16:39:38.096] [+   0.168s] [P4      ] [SEMAFOR ] P4, sem_wait(B.bos_yer) -> 10.187 ms bekledikten sonra geçti
+[2026-12-21 16:39:38.096] [+   0.168s] [P4      ] [KILIT   ] P4, B kilidini aldı
+[2026-12-21 16:39:38.096] [+   0.168s] [P4      ] [TAMPON  ] P4, 846 değerini B tamponuna ekledi (doluluk 4/5)
+[2026-12-21 16:39:38.096] [+   0.168s] [P4      ] [KILIT   ] P4, B kilidini bıraktı
+[2026-12-21 16:39:38.096] [+   0.168s] [P4      ] [SEMAFOR ] P4, sem_post(B.dolu_yer)
+[2026-12-21 16:39:38.096] [+   0.168s] [C1      ] [KILIT   ] C1, B kilidini aldı
+[2026-12-21 16:39:38.096] [+   0.168s] [C1      ] [TUKETIM ] C1, 3755 değerini A tamponundan tüketti, işleyip 7511 olarak B tamponuna üretti (iki kilit tutularak)
+[2026-12-21 16:39:38.096] [+   0.168s] [C1      ] [KILIT   ] C1, B kilidini bıraktı
+[2026-12-21 16:39:38.096] [+   0.168s] [C1      ] [KILIT   ] C1, A kilidini bıraktı
+[2026-12-21 16:39:38.096] [+   0.168s] [C1      ] [SEMAFOR ] C1, sem_post(A.bos_yer)
+[2026-12-21 16:39:38.096] [+   0.168s] [C1      ] [SEMAFOR ] C1, sem_post(B.dolu_yer)
+[2026-12-21 16:39:38.096] [+   0.168s] [C1      ] [TAMPON  ] A tamponu BOŞ (0/5), C1 öğe bekliyor
+[2026-12-21 16:39:38.096] [+   0.168s] [C5      ] [KILIT   ] C5, A kilidini aldı
+[2026-12-21 16:39:38.096] [+   0.168s] [C5      ] [TAMPON  ] C5, 241 değerini A tamponundan aldı (doluluk 1/5)
+[2026-12-21 16:39:38.096] [+   0.168s] [C5      ] [KILIT   ] C5, A kilidini bıraktı
+[2026-12-21 16:39:38.096] [+   0.168s] [C5      ] [SEMAFOR ] C5, sem_post(A.bos_yer)
+[2026-12-21 16:39:38.096] [+   0.168s] [C5      ] [TUKETIM ] C5, 241 değerini tüketti (A tamponundan)

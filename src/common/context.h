@@ -27,7 +27,7 @@ typedef struct worker {
     pthread_t thread;
     uint32_t rng;
     struct app *app;
-    thread_stats_t st;          /* yalnızca bu iş parçacığı yazar */
+    thread_stats_t st;          /* sadece kendi thread'i yazıyor */
 } worker_t;
 
 typedef struct app {
