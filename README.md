@@ -87,7 +87,8 @@ src/
 ├── sync.[ch]              mutex/semafor sarmalayıcıları (log + ölçüm + dedektör kaydı)
 ├── producer.[ch]          üretici
 ├── consumer.[ch]          tüketici / aktarıcı (safe / ordered / nested)
-├── deadlock_detector.[ch] thread kayıt defteri ve bekleme grafiği analizi
+├── wait_graph.[ch]        bekleme grafiği indirgeme, DFS ve Tarjan SCC
+├── deadlock_detector.[ch] thread kayıt defteri, tarama, raporlama ve kurtarma
 ├── logger.[ch]            zaman damgalı, thread-safe loglama
 ├── metrics.[ch]           verim, bekleme, bloke, CPU, kilitlenme metrikleri
 └── common/

@@ -1,17 +1,16 @@
 /*
- * deadlock_detector.c - Bekleme grafiği tabanlı kilitlenme (deadlock) dedektörü
+ * deadlock_detector.c - Kilitlenme (deadlock) dedektörü ve kayıt defteri
  *
  * Nasıl çalışır:
  *   1) Worker thread'ler durum değiştirdikçe (kilit bekleme, kilit alma, tampon bekleme,
  *      uyku vb.) tek bir mutex ile korunan kayıt defterini günceller.
- *   2) Dedektör thread'i her detect ms'de defterin anlık kopyasını alır, semafor değerleriyle
- *      birlikte ilerleyebilen thread'leri indirgeme (reduction) yöntemiyle eler.
- *   3) İlerleyemeyen (takılı) kümede Tarjan algoritmasıyla güçlü bağlı bileşenler bulunur.
- *      2+ üyeli her güçlü bağlı bileşen, birbirini karşılıklı bekleyen bir kilitlenme grubudur.
- *   4) Yanlış alarmı önlemek için aynı grubun, üyelerin epoch sayacı değişmeden üst üste
+ *   2) Dedektör thread'i her detect ms'de defterin anlık kopyasını alır ve bekleme grafiği
+ *      analizini (indirgeme, Tarjan SCC, DFS döngü) wait_graph modülüne yaptırır.
+ *   3) Yanlış alarmı önlemek için aynı grubun, üyelerin epoch sayacı değişmeden üst üste
  *      iki taramada görülmesi beklenir. recovery açıksa kurban seçilip geri alma / öğe atma istenir.
  */
 #include "deadlock_detector.h"
+#include "wait_graph.h"
 #include "logger.h"
 #include "common/context.h"
 #include "common/utils.h"
@@ -28,16 +27,6 @@
 
 /* Her kilitlenmede en az 2 thread yer aldığı için eşzamanlı grup üst sınırı */
 #define MAX_CYCLES (MAX_THREADS / 2)
-
-/* Kayıt defterinde tek bir worker thread'in anlık durumu */
-typedef struct {
-    thread_state_t state;
-    int            res;         /* beklenen tampon indeksi, beklemiyorsa -1 */
-    uint32_t       held;        /* tutulan tampon kilitlerinin bit maskesi */
-    uint64_t       epoch;       /* her durum değişiminde artar (ilerleme kontrolü için) */
-    int64_t        since_ns;    /* mevcut duruma geçiş anı */
-    int            abort_req;   /* dedektör kurban seçtiyse 1 */
-} entry_t;
 
 /* Bir kilitlenme grubunun kimliği: sıralı thread indeksleri + o anki epoch'ları */
 typedef struct {
@@ -63,27 +52,10 @@ typedef struct {
     int members[MAX_THREADS];   /* bileşendeki tüm thread'ler */
 } detected_group_t;
 
-/* Tek bir tarama anının kopyası ve çalışma tamponları */
-typedef struct {
-    int     n_threads;
-    int     n_buffers;
-    entry_t snap[MAX_THREADS];
-    int     holder[MAX_BUFFERS];
-    int     full_val[MAX_BUFFERS];
-    int     empty_val[MAX_BUFFERS];
-    int     can_progress[MAX_THREADS];  /* indirgemede ilerleyebilir bulunanlar */
-    int     is_stuck[MAX_THREADS];      /* bekleyen ama ilerleyemeyenler */
-    int     skip[MAX_THREADS];          /* alt graf aramalarında atlananlar */
-    uint64_t takes[MAX_BUFFERS][2];
-    /* semaforu geçmiş ama defteri henüz güncellememiş thread sayısı için üst sınır */
-    int64_t inflight[MAX_BUFFERS][2];
-    int64_t now;
-} scan_t;
-
 /* --- Paylaşılan kayıt defteri (g_reg_mx ile korunur) --- */
 static app_t          *g_app = NULL;
 static int             g_n_threads = 0;
-static entry_t         g_reg[MAX_THREADS];
+static wg_entry_t      g_reg[MAX_THREADS];
 static int             g_holder[MAX_BUFFERS];
 static pthread_mutex_t g_reg_mx = PTHREAD_MUTEX_INITIALIZER;
 /* kurbanın geri alma anı (kilitli geçen süreyi daha doğru ölçmek için) */
@@ -126,11 +98,6 @@ const char *dd_state_name(thread_state_t st)
     return "?";
 }
 
-static int is_waiting(thread_state_t s)
-{
-    return s == TS_WAIT_LOCK || s == TS_WAIT_ITEM || s == TS_WAIT_SLOT;
-}
-
 static const char *wname(int i) { return g_app->workers[i].id; }
 static const char *bname(int b) { return g_app->buffers[b].name; }
 
@@ -167,7 +134,7 @@ int dd_init(app_t *app)
 void dd_set_state(int tid, thread_state_t st, int res)
 {
     pthread_mutex_lock(&g_reg_mx);
-    entry_t *e = &g_reg[tid];
+    wg_entry_t *e = &g_reg[tid];
     e->state = st;
     e->res = res;
     e->epoch++;
@@ -179,7 +146,7 @@ void dd_set_state(int tid, thread_state_t st, int res)
 void dd_lock_acquired(int tid, int buf)
 {
     pthread_mutex_lock(&g_reg_mx);
-    entry_t *e = &g_reg[tid];
+    wg_entry_t *e = &g_reg[tid];
     e->held |= (1u << buf);
     e->state = TS_RUNNING;
     e->res = -1;
@@ -195,7 +162,7 @@ void dd_lock_acquired(int tid, int buf)
 void dd_lock_released(int tid, int buf)
 {
     pthread_mutex_lock(&g_reg_mx);
-    entry_t *e = &g_reg[tid];
+    wg_entry_t *e = &g_reg[tid];
     e->held &= ~(1u << buf);
     e->epoch++;
     if (g_holder[buf] == tid)
@@ -242,7 +209,7 @@ void dd_wait_done(int tid, int buf, int sem, int got)
     pthread_mutex_lock(&g_reg_mx);
     if (got)
         atomic_fetch_add(&g_takes[buf][sem], 1);
-    entry_t *e = &g_reg[tid];
+    wg_entry_t *e = &g_reg[tid];
     e->abort_req = 0;
     e->state = TS_RUNNING;
     e->res = -1;
@@ -252,216 +219,13 @@ void dd_wait_done(int tid, int buf, int sem, int got)
 }
 
 /* ============================================================================
- * 2) BEKLEME GRAFİĞİ, İNDİRGEME, DFS VE TARJAN SCC
- * ========================================================================== */
-
-/* Bir thread'in takılı küme içindeki bekleme kenarlarını out dizisine yazar.
- * lock_only=1 ise yalnızca kilit kenarları, 0 ise tampon bekleme kenarları da eklenir. */
-static int edges_of(const scan_t *s, int t, int lock_only, int *out)
-{
-    int k = 0;
-    const entry_t *e = &s->snap[t];
-    if (e->state == TS_WAIT_LOCK) {
-        int h = s->holder[e->res];
-        if (h >= 0 && h != t && s->is_stuck[h] && !s->skip[h])
-            out[k++] = h;
-    } else if (!lock_only && e->state == TS_WAIT_ITEM) {
-        /* öğe bekleyen thread, ilgili tampona yazan herkesi bekliyor kabul edilir */
-        for (int j = 0; j < s->n_threads; j++)
-            if (j != t && s->is_stuck[j] && !s->skip[j] && g_app->workers[j].out_buf == e->res)
-                out[k++] = j;
-    } else if (!lock_only && e->state == TS_WAIT_SLOT) {
-        /* boş yer bekleyen thread, ilgili tampondan tüketen herkesi bekliyor kabul edilir */
-        for (int j = 0; j < s->n_threads; j++)
-            if (j != t && s->is_stuck[j] && !s->skip[j] && g_app->workers[j].in_buf == e->res)
-                out[k++] = j;
-    }
-    return k;
-}
-
-/* Üç renkli DFS ile geri kenar (döngü) arar; bulursa cyc dizisine yazıp uzunluğu döner */
-static int dfs_cycle(const scan_t *s, int u, int lock_only, int *color,
-                     int *path, int *depth, int *cyc)
-{
-    color[u] = 1;               /* gri: aktif arama yolunda */
-    path[(*depth)++] = u;
-
-    int neighbors[MAX_THREADS];
-    int k = edges_of(s, u, lock_only, neighbors);
-    for (int i = 0; i < k; i++) {
-        int v = neighbors[i];
-        if (color[v] == 1) {
-            int start = 0;
-            while (path[start] != v)
-                start++;
-            int len = 0;
-            for (int j = start; j < *depth; j++)
-                cyc[len++] = path[j];
-            return len;
-        }
-        if (color[v] == 0) {
-            int len = dfs_cycle(s, v, lock_only, color, path, depth, cyc);
-            if (len)
-                return len;
-        }
-    }
-
-    (*depth)--;
-    color[u] = 2;               /* siyah: bu düğümden döngü çıkmadı */
-    return 0;
-}
-
-/* Aktif (skip edilmemiş) takılı düğümler üzerinde ilk döngüyü bulur */
-static int find_cycle(const scan_t *s, int lock_only, int *cyc)
-{
-    int color[MAX_THREADS] = {0};
-    int path[MAX_THREADS];
-    for (int t = 0; t < s->n_threads; t++) {
-        if (!s->is_stuck[t] || s->skip[t] || color[t])
-            continue;
-        int depth = 0;
-        int len = dfs_cycle(s, t, lock_only, color, path, &depth, cyc);
-        if (len)
-            return len;
-    }
-    return 0;
-}
-
-/* from thread'i bekleme grafiğinde target kümesindeki herhangi bir thread'e ulaşıyor mu? */
-static int reaches(const scan_t *s, int from, const int *target)
-{
-    int seen[MAX_THREADS] = {0};
-    int stack[MAX_THREADS];
-    int top = 0;
-    stack[top++] = from;
-    seen[from] = 1;
-
-    while (top) {
-        int u = stack[--top];
-        int neighbors[MAX_THREADS];
-        int k = edges_of(s, u, 0, neighbors);
-        for (int i = 0; i < k; i++) {
-            int v = neighbors[i];
-            if (target[v])
-                return 1;
-            if (!seen[v]) {
-                seen[v] = 1;
-                stack[top++] = v;
-            }
-        }
-    }
-    return 0;
-}
-
-/* Tarjan güçlü bağlı bileşen (SCC) durumu */
-typedef struct {
-    int index[MAX_THREADS];
-    int low[MAX_THREADS];
-    int on_stack[MAX_THREADS];
-    int stack[MAX_THREADS];
-    int top;
-    int counter;
-    int n_comp;
-} tarjan_t;
-
-/* Tarjan özyinelemeli ziyaret adımı */
-static void tarjan_visit(const scan_t *s, int v, tarjan_t *t, int *comp)
-{
-    t->index[v] = t->low[v] = t->counter++;
-    t->stack[t->top++] = v;
-    t->on_stack[v] = 1;
-
-    int neighbors[MAX_THREADS];
-    int k = edges_of(s, v, 0, neighbors);
-    for (int i = 0; i < k; i++) {
-        int w = neighbors[i];
-        if (t->index[w] < 0) {
-            tarjan_visit(s, w, t, comp);
-            if (t->low[w] < t->low[v])
-                t->low[v] = t->low[w];
-        } else if (t->on_stack[w] && t->index[w] < t->low[v]) {
-            t->low[v] = t->index[w];
-        }
-    }
-
-    if (t->low[v] == t->index[v]) {
-        int w;
-        do {
-            w = t->stack[--t->top];
-            t->on_stack[w] = 0;
-            comp[w] = t->n_comp;
-        } while (w != v);
-        t->n_comp++;
-    }
-}
-
-/* Takılı kümenin güçlü bağlı bileşenlerini bulur; comp[i] bileşen no (takılı değilse -1) */
-static int find_sccs(const scan_t *s, int *comp)
-{
-    static tarjan_t t;
-    t.top = t.counter = t.n_comp = 0;
-    for (int i = 0; i < s->n_threads; i++) {
-        t.index[i] = -1;
-        t.on_stack[i] = 0;
-        comp[i] = -1;
-    }
-    for (int i = 0; i < s->n_threads; i++)
-        if (s->is_stuck[i] && t.index[i] < 0)
-            tarjan_visit(s, i, &t, comp);
-    return t.n_comp;
-}
-
-/* İndirgeme (reduction): ilerleyebilecek thread'leri değişiklik kalmayana kadar işaretler.
- * Kilit bekleyen sadece sahibi ilerleyebilirse, tampon bekleyen ise karşı taraftan en az
- * bir thread ilerleyebilirse (veya semafor/inflight jeton varsa) kurtulabilir. */
-static void reduce_graph(scan_t *s)
-{
-    for (int i = 0; i < s->n_threads; i++) {
-        thread_state_t st = s->snap[i].state;
-        s->can_progress[i] = !(is_waiting(st) || st == TS_DONE);
-    }
-
-    int changed = 1;
-    while (changed) {
-        changed = 0;
-        for (int i = 0; i < s->n_threads; i++) {
-            if (s->can_progress[i] || !is_waiting(s->snap[i].state))
-                continue;
-            const entry_t *e = &s->snap[i];
-            int ok = 0;
-            if (e->state == TS_WAIT_LOCK) {
-                int h = s->holder[e->res];
-                ok = (h < 0) || (h != i && s->can_progress[h]);
-            } else if (e->state == TS_WAIT_ITEM) {
-                ok = s->full_val[e->res] > 0 || s->inflight[e->res][DD_SEM_ITEM] > 0;
-                for (int j = 0; j < s->n_threads && !ok; j++)
-                    if (g_app->workers[j].out_buf == e->res && s->can_progress[j])
-                        ok = 1;
-            } else { /* TS_WAIT_SLOT */
-                ok = s->empty_val[e->res] > 0 || s->inflight[e->res][DD_SEM_SLOT] > 0;
-                for (int j = 0; j < s->n_threads && !ok; j++)
-                    if (g_app->workers[j].in_buf == e->res && s->can_progress[j])
-                        ok = 1;
-            }
-            if (ok) {
-                s->can_progress[i] = 1;
-                changed = 1;
-            }
-        }
-    }
-
-    for (int i = 0; i < s->n_threads; i++)
-        s->is_stuck[i] = is_waiting(s->snap[i].state) && !s->can_progress[i];
-}
-
-/* ============================================================================
- * 3) İMZA, ÇEKİŞME VE UZUN BLOKE ANALİZİ
+ * 2) İMZA, ÇEKİŞME VE UZUN BLOKE ANALİZİ
  * ========================================================================== */
 
 /* Tek bir thread'in tuttuğu kilit, beklediği kaynak ve bekleme süresini metne çevirir */
-static void describe_thread(const scan_t *s, int t, char *out, size_t len)
+static void describe_thread(const wg_graph_t *s, int t, char *out, size_t len)
 {
-    const entry_t *e = &s->snap[t];
+    const wg_entry_t *e = &s->snap[t];
     char held[128] = "";
     for (int b = 0; b < s->n_buffers; b++) {
         if (e->held & (1u << b)) {
@@ -491,7 +255,7 @@ static void describe_thread(const scan_t *s, int t, char *out, size_t len)
 }
 
 /* Üyeleri sıralayıp epoch değerleriyle birlikte karşılaştırılabilir bir grup imzası üretir */
-static void make_sig(const scan_t *s, const int *members, int count, group_sig_t *sig)
+static void make_sig(const wg_graph_t *s, const int *members, int count, group_sig_t *sig)
 {
     int sorted[MAX_THREADS];
     memcpy(sorted, members, sizeof(int) * (size_t)count);
@@ -530,14 +294,14 @@ static int sig_in_list(const group_sig_t *sig, const group_sig_t *list, int n)
 }
 
 /* Her tampon için aynı anda bekleyenleri sayar, çekişmeyi ve 1 s+ blokeleri loglar */
-static void analyze_contention(const scan_t *s)
+static void analyze_contention(const wg_graph_t *s)
 {
     for (int b = 0; b < s->n_buffers; b++) {
         int lock_waiters = 0, slot_waiters = 0, item_waiters = 0;
         char names[3][256] = {"", "", ""};
 
         for (int i = 0; i < s->n_threads; i++) {
-            const entry_t *e = &s->snap[i];
+            const wg_entry_t *e = &s->snap[i];
             if (e->res != b)
                 continue;
             int kind = -1;
@@ -577,8 +341,8 @@ static void analyze_contention(const scan_t *s)
 
     /* takılı kümede olmayıp 1 s'den uzun bekleyenler (ör. açlık/darboğaz) uyarılır */
     for (int i = 0; i < s->n_threads; i++) {
-        const entry_t *e = &s->snap[i];
-        if (!is_waiting(e->state) || s->is_stuck[i])
+        const wg_entry_t *e = &s->snap[i];
+        if (!wg_is_waiting(e->state) || s->is_stuck[i])
             continue;
         if (s->now - e->since_ns >= LONG_BLOCK_NS && g_warned_epoch[i] != e->epoch) {
             g_warned_epoch[i] = e->epoch;
@@ -591,11 +355,11 @@ static void analyze_contention(const scan_t *s)
 }
 
 /* ============================================================================
- * 4) KİLİTLENME RAPORLAMA, KURTARMA VE SÜRE TAKİBİ
+ * 3) KİLİTLENME RAPORLAMA, KURTARMA VE SÜRE TAKİBİ
  * ========================================================================== */
 
 /* Kurtarma açıksa kilitlenme grubundan kurban seçer ve abort_req bayrağını kaldırır */
-static void trigger_recovery(const scan_t *s, const int *members, int member_count)
+static void trigger_recovery(const wg_graph_t *s, const int *members, int member_count)
 {
     if (!g_app->cfg.recovery) {
         log_msg(LOG_ALERT, CAT_DEADLOCK, "DEDEKTOR",
@@ -607,7 +371,7 @@ static void trigger_recovery(const scan_t *s, const int *members, int member_cou
      * (en az işlem süresi kaybetmiş olan o). */
     int victim = -1;
     for (int i = 0; i < member_count; i++) {
-        const entry_t *e = &s->snap[members[i]];
+        const wg_entry_t *e = &s->snap[members[i]];
         if (e->state == TS_WAIT_LOCK && e->held) {
             if (victim < 0 || e->since_ns > s->snap[victim].since_ns)
                 victim = members[i];
@@ -619,7 +383,7 @@ static void trigger_recovery(const scan_t *s, const int *members, int member_cou
     int drop_item = 0;
     if (victim < 0) {
         for (int i = 0; i < member_count; i++) {
-            const entry_t *e = &s->snap[members[i]];
+            const wg_entry_t *e = &s->snap[members[i]];
             const worker_t *w = &g_app->workers[members[i]];
             if (e->state == TS_WAIT_SLOT && w->kind == KIND_CONSUMER && w->out_buf >= 0 &&
                 (victim < 0 || e->since_ns > s->snap[victim].since_ns))
@@ -653,7 +417,7 @@ static void trigger_recovery(const scan_t *s, const int *members, int member_cou
 
 /* Doğrulanan bir kilitlenme grubunun tüm ayrıntılarını loglar ve gerekirse kurtarma başlatır.
  * Dönüş değeri: kilitlenmenin oluştuğu an (grubu kapatan son beklemenin zamanı). */
-static int64_t report_deadlock(const scan_t *s, const detected_group_t *g, const int *in_any_group)
+static int64_t report_deadlock(const wg_graph_t *s, const detected_group_t *g, const int *in_any_group)
 {
     g_stats.deadlocks++;
     double t = elapsed_s();
@@ -698,11 +462,11 @@ static int64_t report_deadlock(const scan_t *s, const detected_group_t *g, const
     char others[1024] = "";
     int n_other = 0;
     for (int i = 0; i < s->n_threads; i++) {
-        if (!s->is_stuck[i] || in_any_group[i] || !reaches(s, i, mine))
+        if (!s->is_stuck[i] || in_any_group[i] || !wg_reaches(s, i, mine))
             continue;
         shown[i] = 1;
         n_other++;
-        const entry_t *e = &s->snap[i];
+        const wg_entry_t *e = &s->snap[i];
         size_t l = strlen(others);
         snprintf(others + l, sizeof others - l, "%s%s(%s %s)", l ? ", " : "", wname(i),
                  bname(e->res),
@@ -718,7 +482,7 @@ static int64_t report_deadlock(const scan_t *s, const detected_group_t *g, const
         if (!shown[i])
             continue;
         int neighbors[MAX_THREADS];
-        int k = edges_of(s, i, 0, neighbors);
+        int k = wg_edges_of(s, i, 0, neighbors);
         for (int j = 0; j < k; j++) {
             size_t l = strlen(edges);
             snprintf(edges + l, sizeof edges - l, "%s%s->%s", l ? " " : "", wname(i), wname(neighbors[j]));
@@ -770,17 +534,21 @@ static void end_all_active(int64_t now, const char *why)
 }
 
 /* ============================================================================
- * 5) PERİYODİK TARAMA AKIŞI
+ * 4) PERİYODİK TARAMA AKIŞI
  * ========================================================================== */
 
 /* Kayıt defterinin kopyasını alır, semafor değerlerini okur ve inflight farkını hesaplar */
-static void take_snapshot(scan_t *s)
+static void take_snapshot(wg_graph_t *s)
 {
     s->n_threads = g_n_threads;
     s->n_buffers = g_app->cfg.n_buffers;
+    for (int i = 0; i < s->n_threads; i++) {
+        s->in_buf[i] = g_app->workers[i].in_buf;
+        s->out_buf[i] = g_app->workers[i].out_buf;
+    }
 
     pthread_mutex_lock(&g_reg_mx);
-    memcpy(s->snap, g_reg, sizeof(entry_t) * (size_t)s->n_threads);
+    memcpy(s->snap, g_reg, sizeof(wg_entry_t) * (size_t)s->n_threads);
     memcpy(s->holder, g_holder, sizeof(int) * (size_t)s->n_buffers);
     for (int b = 0; b < s->n_buffers; b++)
         for (int k = 0; k < 2; k++)
@@ -807,11 +575,11 @@ static void take_snapshot(scan_t *s)
 }
 
 /* Takılı kümedeki 2+ üyeli güçlü bağlı bileşenleri ve örnek döngülerini toplar */
-static int collect_deadlock_groups(scan_t *s, detected_group_t *groups,
+static int collect_deadlock_groups(wg_graph_t *s, detected_group_t *groups,
                                    group_sig_t *sigs, int *in_any_group)
 {
     int comp[MAX_THREADS];
-    int n_comp = find_sccs(s, comp);
+    int n_comp = wg_find_sccs(s, comp);
     int n_found = 0;
     memset(in_any_group, 0, sizeof(int) * MAX_THREADS);
 
@@ -828,10 +596,10 @@ static int collect_deadlock_groups(scan_t *s, detected_group_t *groups,
             s->skip[i] = (comp[i] != c);
 
         int via_lock = 1;
-        int clen = find_cycle(s, 1, groups[n_found].cycle);
+        int clen = wg_find_cycle(s, 1, groups[n_found].cycle);
         if (!clen) {
             via_lock = 0;
-            clen = find_cycle(s, 0, groups[n_found].cycle);
+            clen = wg_find_cycle(s, 0, groups[n_found].cycle);
         }
         if (!clen)
             continue;
@@ -850,7 +618,7 @@ static int collect_deadlock_groups(scan_t *s, detected_group_t *groups,
 }
 
 /* Bulunan kilitlenme gruplarını önceki ve aktif taramalarla karşılaştırıp raporlar */
-static void handle_detected_groups(const scan_t *s, const detected_group_t *groups,
+static void handle_detected_groups(const wg_graph_t *s, const detected_group_t *groups,
                                    const group_sig_t *sigs, int n_groups, const int *in_any_group)
 {
     g_prev_stuck.count = 0;
@@ -896,7 +664,7 @@ static void handle_detected_groups(const scan_t *s, const detected_group_t *grou
 }
 
 /* Döngü olmadan kalıcı takılan durumları (ör. besleyeni olmayan tampon) uyarır */
-static void handle_stuck_without_cycle(const scan_t *s)
+static void handle_stuck_without_cycle(const wg_graph_t *s)
 {
     g_n_prev = 0;
     end_all_active(s->now, "döngü çözüldü");
@@ -930,12 +698,12 @@ static void handle_stuck_without_cycle(const scan_t *s)
 static void scan(void)
 {
     /* büyük çalışma yapıları stack'i şişirmesin diye static (yalnızca dedektör kullanır) */
-    static scan_t s;
+    static wg_graph_t s;
     static detected_group_t groups[MAX_CYCLES];
     static group_sig_t sigs[MAX_CYCLES];
 
     take_snapshot(&s);
-    reduce_graph(&s);
+    wg_reduce(&s);
     analyze_contention(&s);
 
     int any_stuck = 0;

@@ -21,8 +21,8 @@ LDLIBS  +=
 
 TARGET  := producer_consumer
 SRCS    := src/main.c src/producer.c src/consumer.c src/buffer.c src/sync.c \
-           src/config_parser.c src/deadlock_detector.c src/logger.c src/metrics.c \
-           src/common/utils.c
+           src/config_parser.c src/wait_graph.c src/deadlock_detector.c src/logger.c \
+           src/metrics.c src/common/utils.c
 OBJS    := $(SRCS:.c=.o)
 DEPS    := $(OBJS:.o=.d)
 
