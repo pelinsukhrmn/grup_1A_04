@@ -1,7 +1,11 @@
 /*
- * config_parser.c - config dosyası okuyucu
- * Önce satırlar okunup sınıflandırılıyor, sonra adlar çözülüp eksikler kontrol ediliyor
- * (her thread'in bağlantısı ve süresi var mı, en az 3 thread var mı vs.).
+ * config_parser.c - Yapılandırma dosyası okuyucu ve doğrulayıcı
+ *
+ * Dosya iki aşamada işlenir:
+ *   1) Her satır türüne göre okunur (tampon tanımı, bağlantı, süre veya ayar).
+ *      Tampon adları bu aşamada metin olarak saklanır, bu yüzden satır sırası önemli değildir.
+ *   2) Tüm dosya okunduktan sonra tampon adları indekse çevrilir ve eksik/tutarsız
+ *      tanımlar (eksik süre, tanımsız tampon, 3'ten az thread vb.) denetlenir.
  */
 #include "config_parser.h"
 #include "common/utils.h"
@@ -14,14 +18,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* tampon tanımı dosyanın sonunda da olabilir, o yüzden adı önce metin olarak saklıyoruz */
+/* İlk aşamada bağlantılardaki tampon adlarını geçici tutmak için */
 typedef struct {
     char in_name[MAX_NAME];
     char out_name[MAX_NAME];
 } pending_link_t;
 
-static pending_link_t g_links[MAX_THREADS];
-
+/* Kilit modu enum değerini yazdırılabilir metne çevirir */
 const char *lock_mode_name(lock_mode_t m)
 {
     switch (m) {
@@ -32,6 +35,7 @@ const char *lock_mode_name(lock_mode_t m)
     return "?";
 }
 
+/* Yapılandırmadaki üretici veya tüketici sayısını sayar */
 int config_count_kind(const config_t *cfg, thread_kind_t kind)
 {
     int n = 0;
@@ -41,7 +45,7 @@ int config_count_kind(const config_t *cfg, thread_kind_t kind)
     return n;
 }
 
-/* Hata mesajı yazıp -1 döndüren yardımcı */
+/* Hata mesajını satır numarasıyla birlikte err tamponuna yazar ve -1 döner */
 static int fail(char *err, size_t len, int line, const char *fmt, ...)
 {
     char msg[256];
@@ -56,6 +60,7 @@ static int fail(char *err, size_t len, int line, const char *fmt, ...)
     return -1;
 }
 
+/* Kritik olmayan durumlar için stderr'e uyarı basar ve sayacı artırır */
 static void warn(config_t *cfg, int line, const char *fmt, ...)
 {
     char msg[256];
@@ -70,7 +75,7 @@ static void warn(config_t *cfg, int line, const char *fmt, ...)
     cfg->n_warnings++;
 }
 
-/* atoi bozuk girdide sessizce 0 veriyor, o yüzden kendimiz yazdık */
+/* Güvenli tamsayı ayrıştırma; atoi bozuk girdide sessizce 0 verdiği için strtol kullanıyoruz */
 static int parse_int(const char *s, int *out)
 {
     if (*s == '\0')
@@ -84,7 +89,7 @@ static int parse_int(const char *s, int *out)
     return 0;
 }
 
-/* "P12" veya "C3" gibi iş parçacığı kimliği mi? */
+/* "P12" veya "C3" gibi verilen ön ekle başlayıp rakamlarla devam eden kimlik mi? */
 static int is_thread_id(const char *s, char prefix)
 {
     if (s[0] != prefix || s[1] == '\0')
@@ -100,7 +105,7 @@ static int is_any_thread_id(const char *s)
     return is_thread_id(s, 'P') || is_thread_id(s, 'C');
 }
 
-/* A, B, KUYRUK1 gibi; P3/C2 gibi görünenler tampon adı sayılmaz */
+/* Geçerli tampon adı kontrolü (A, B, KUYRUK1 gibi; P3/C2 gibi thread kimlikleri kabul edilmez) */
 static int is_buffer_name(const char *s)
 {
     if (!isalpha((unsigned char)s[0]) || is_any_thread_id(s))
@@ -111,6 +116,7 @@ static int is_buffer_name(const char *s)
     return strlen(s) < MAX_NAME;
 }
 
+/* Tampon adından dizi indeksini bulur, yoksa -1 döner */
 static int find_buffer(const config_t *cfg, const char *name)
 {
     for (int i = 0; i < cfg->n_buffers; i++)
@@ -119,8 +125,9 @@ static int find_buffer(const config_t *cfg, const char *name)
     return -1;
 }
 
-/* Kimliğe göre iş parçacığını bulur; yoksa yeni kayıt açar. */
-static int get_thread(config_t *cfg, const char *id, char *err, size_t len, int line)
+/* Kimliğe göre iş parçacığını bulur; daha önce görülmediyse yeni kayıt oluşturur */
+static int get_thread(config_t *cfg, pending_link_t *links, const char *id,
+                      char *err, size_t len, int line)
 {
     for (int i = 0; i < cfg->n_threads; i++)
         if (strcmp(cfg->threads[i].id, id) == 0)
@@ -129,6 +136,7 @@ static int get_thread(config_t *cfg, const char *id, char *err, size_t len, int 
         return fail(err, len, line, "en fazla %d iş parçacığı desteklenir", MAX_THREADS);
     if (strlen(id) >= MAX_NAME)
         return fail(err, len, line, "iş parçacığı kimliği çok uzun: '%s'", id);
+
     int i = cfg->n_threads++;
     thread_conf_t *t = &cfg->threads[i];
     memset(t, 0, sizeof *t);
@@ -136,12 +144,12 @@ static int get_thread(config_t *cfg, const char *id, char *err, size_t len, int 
     t->kind = (id[0] == 'P') ? KIND_PRODUCER : KIND_CONSUMER;
     t->input_buf = -1;
     t->output_buf = -1;
-    g_links[i].in_name[0] = '\0';
-    g_links[i].out_name[0] = '\0';
+    links[i].in_name[0] = '\0';
+    links[i].out_name[0] = '\0';
     return i;
 }
 
-/* "P1 > A" -> "P1>A" */
+/* Satırdaki tüm boşlukları siler ("P1 > A" -> "P1>A") */
 static void remove_spaces(char *s)
 {
     char *w = s;
@@ -151,8 +159,35 @@ static void remove_spaces(char *s)
     *w = '\0';
 }
 
-/* Bağlantı satırı: X>Y veya X>Y>Z */
-static int parse_link(config_t *cfg, char *line, int ln, char *err, size_t len)
+/* Tampon tanım satırını ayrıştırır: "A[22]" */
+static int parse_buffer_def(config_t *cfg, char *raw, char *lb, int ln, char *err, size_t len)
+{
+    char *rb = strchr(lb, ']');
+    if (!rb || rb[1] != '\0')
+        return fail(err, len, ln, "tampon tanımı 'A[10]' biçiminde olmalı");
+    *lb = '\0';
+    *rb = '\0';
+
+    if (!is_buffer_name(raw))
+        return fail(err, len, ln, "'%s' geçerli bir tampon adı değil", raw);
+    int cap;
+    if (parse_int(lb + 1, &cap) != 0 || cap <= 0)
+        return fail(err, len, ln, "%s tamponunun boyutu pozitif tamsayı olmalı ('%s')",
+                    raw, lb + 1);
+    if (find_buffer(cfg, raw) >= 0)
+        return fail(err, len, ln, "%s tamponu iki kez tanımlandı", raw);
+    if (cfg->n_buffers >= MAX_BUFFERS)
+        return fail(err, len, ln, "en fazla %d tampon desteklenir", MAX_BUFFERS);
+
+    buffer_conf_t *b = &cfg->buffers[cfg->n_buffers++];
+    snprintf(b->name, sizeof b->name, "%.15s", raw);
+    b->capacity = cap;
+    return 0;
+}
+
+/* Bağlantı satırını ayrıştırır: P1>A, A>C1 veya B>C3>A */
+static int parse_link(config_t *cfg, pending_link_t *links, char *line, int ln,
+                      char *err, size_t len)
 {
     char *parts[4];
     int n = 0;
@@ -170,22 +205,23 @@ static int parse_link(config_t *cfg, char *line, int ln, char *err, size_t len)
             return fail(err, len, ln, "bağlantı satırında boş bileşen var");
 
     if (n == 2 && is_thread_id(parts[0], 'P')) {
-        /* P1>A : üretici çıktısı */
+        /* P1>A: üretici çıktısı */
         if (!is_buffer_name(parts[1]))
             return fail(err, len, ln, "'%s' geçerli bir tampon adı değil", parts[1]);
-        int t = get_thread(cfg, parts[0], err, len, ln);
+        int t = get_thread(cfg, links, parts[0], err, len, ln);
         if (t < 0)
             return -1;
         if (cfg->threads[t].has_link)
             return fail(err, len, ln, "%s için bağlantı zaten tanımlandı (satır %d)",
                         parts[0], cfg->threads[t].line_link);
-        snprintf(g_links[t].out_name, MAX_NAME, "%s", parts[1]);
+        snprintf(links[t].out_name, MAX_NAME, "%s", parts[1]);
         cfg->threads[t].has_link = 1;
         cfg->threads[t].line_link = ln;
         return 0;
     }
+
     if ((n == 2 || n == 3) && is_thread_id(parts[1], 'C')) {
-        /* A>C1 veya B>C3>A : tüketici girdisi (ve isteğe bağlı çıktısı) */
+        /* A>C1 veya B>C3>A: tüketici girdisi ve varsa aktarım çıktısı */
         if (!is_buffer_name(parts[0]))
             return fail(err, len, ln, "'%s' geçerli bir tampon adı değil", parts[0]);
         if (n == 3 && !is_buffer_name(parts[2]))
@@ -193,19 +229,20 @@ static int parse_link(config_t *cfg, char *line, int ln, char *err, size_t len)
         if (n == 3 && strcmp(parts[0], parts[2]) == 0)
             return fail(err, len, ln, "%s aynı tampondan tüketip aynı tampona üretemez",
                         parts[1]);
-        int t = get_thread(cfg, parts[1], err, len, ln);
+        int t = get_thread(cfg, links, parts[1], err, len, ln);
         if (t < 0)
             return -1;
         if (cfg->threads[t].has_link)
             return fail(err, len, ln, "%s için bağlantı zaten tanımlandı (satır %d)",
                         parts[1], cfg->threads[t].line_link);
-        snprintf(g_links[t].in_name, MAX_NAME, "%s", parts[0]);
+        snprintf(links[t].in_name, MAX_NAME, "%s", parts[0]);
         if (n == 3)
-            snprintf(g_links[t].out_name, MAX_NAME, "%s", parts[2]);
+            snprintf(links[t].out_name, MAX_NAME, "%s", parts[2]);
         cfg->threads[t].has_link = 1;
         cfg->threads[t].line_link = ln;
         return 0;
     }
+
     if (n >= 2 && is_thread_id(parts[1], 'P'))
         return fail(err, len, ln, "üretici (%s) bir tampondan tüketemez", parts[1]);
     if (n == 3 && is_thread_id(parts[0], 'P'))
@@ -213,53 +250,10 @@ static int parse_link(config_t *cfg, char *line, int ln, char *err, size_t len)
     return fail(err, len, ln, "tanınmayan bağlantı biçimi (beklenen: P1>A, A>C1 veya B>C3>A)");
 }
 
-static int parse_line(config_t *cfg, char *raw, int ln, int *seen_t, char *err, size_t len)
+/* anahtar:değer satırlarını ayrıştırır (t, mode, recovery, detect ve Px/Cx süreleri) */
+static int parse_key_value(config_t *cfg, pending_link_t *links, char *key, char *val,
+                           int ln, int *seen_t, char *err, size_t len)
 {
-    char *c = strstr(raw, "//");
-    if (c)
-        *c = '\0';
-    c = strchr(raw, '#');
-    if (c)
-        *c = '\0';
-    remove_spaces(raw);
-    if (raw[0] == '\0')
-        return 0;
-
-    /* AD[N] */
-    char *lb = strchr(raw, '[');
-    if (lb) {
-        char *rb = strchr(lb, ']');
-        if (!rb || rb[1] != '\0')
-            return fail(err, len, ln, "tampon tanımı 'A[10]' biçiminde olmalı");
-        *lb = '\0';
-        *rb = '\0';
-        if (!is_buffer_name(raw))
-            return fail(err, len, ln, "'%s' geçerli bir tampon adı değil", raw);
-        int cap;
-        if (parse_int(lb + 1, &cap) != 0 || cap <= 0)
-            return fail(err, len, ln, "%s tamponunun boyutu pozitif tamsayı olmalı ('%s')",
-                        raw, lb + 1);
-        if (find_buffer(cfg, raw) >= 0)
-            return fail(err, len, ln, "%s tamponu iki kez tanımlandı", raw);
-        if (cfg->n_buffers >= MAX_BUFFERS)
-            return fail(err, len, ln, "en fazla %d tampon desteklenir", MAX_BUFFERS);
-        buffer_conf_t *b = &cfg->buffers[cfg->n_buffers++];
-        snprintf(b->name, sizeof b->name, "%.15s", raw);
-        b->capacity = cap;
-        return 0;
-    }
-
-    if (strchr(raw, '>'))
-        return parse_link(cfg, raw, ln, err, len);
-
-    /* anahtar:değer */
-    char *colon = strchr(raw, ':');
-    if (!colon)
-        return fail(err, len, ln, "tanınmayan satır: '%s'", raw);
-    *colon = '\0';
-    char *key = raw;
-    char *val = colon + 1;
-
     if (strcmp(key, "t") == 0) {
         int t;
         if (parse_int(val, &t) != 0 || t <= 0)
@@ -270,6 +264,7 @@ static int parse_line(config_t *cfg, char *raw, int ln, int *seen_t, char *err, 
         *seen_t = 1;
         return 0;
     }
+
     if (strcmp(key, "mode") == 0) {
         if (strcmp(val, "safe") == 0)
             cfg->mode = LOCK_MODE_SAFE;
@@ -281,6 +276,7 @@ static int parse_line(config_t *cfg, char *raw, int ln, int *seen_t, char *err, 
             return fail(err, len, ln, "mode değeri safe, ordered veya nested olmalı ('%s')", val);
         return 0;
     }
+
     if (strcmp(key, "recovery") == 0) {
         if (strcmp(val, "on") == 0 || strcmp(val, "1") == 0)
             cfg->recovery = 1;
@@ -290,6 +286,7 @@ static int parse_line(config_t *cfg, char *raw, int ln, int *seen_t, char *err, 
             return fail(err, len, ln, "recovery değeri on veya off olmalı ('%s')", val);
         return 0;
     }
+
     if (strcmp(key, "detect") == 0) {
         int d;
         if (parse_int(val, &d) != 0 || d < 10 || d > 10000)
@@ -297,12 +294,13 @@ static int parse_line(config_t *cfg, char *raw, int ln, int *seen_t, char *err, 
         cfg->detect_period_ms = d;
         return 0;
     }
+
     if (is_any_thread_id(key)) {
         int ms;
         if (parse_int(val, &ms) != 0 || ms < 0)
             return fail(err, len, ln, "%s için süre negatif olmayan bir tamsayı (ms) olmalı ('%s')",
                         key, val);
-        int t = get_thread(cfg, key, err, len, ln);
+        int t = get_thread(cfg, links, key, err, len, ln);
         if (t < 0)
             return -1;
         if (cfg->threads[t].has_interval)
@@ -313,11 +311,40 @@ static int parse_line(config_t *cfg, char *raw, int ln, int *seen_t, char *err, 
         cfg->threads[t].line_interval = ln;
         return 0;
     }
+
     return fail(err, len, ln, "bilinmeyen anahtar '%s'", key);
 }
 
-/* İkinci aşama: adları çöz, eksikleri ve tutarsızlıkları denetle. */
-static int validate(config_t *cfg, int seen_t, char *err, size_t len)
+/* Tek bir satırdaki yorum ve boşlukları temizler, biçimine göre ilgili ayrıştırıcıya yollar */
+static int parse_line(config_t *cfg, pending_link_t *links, char *raw, int ln,
+                      int *seen_t, char *err, size_t len)
+{
+    char *c = strstr(raw, "//");
+    if (c)
+        *c = '\0';
+    c = strchr(raw, '#');
+    if (c)
+        *c = '\0';
+    remove_spaces(raw);
+    if (raw[0] == '\0')
+        return 0;
+
+    char *lb = strchr(raw, '[');
+    if (lb)
+        return parse_buffer_def(cfg, raw, lb, ln, err, len);
+
+    if (strchr(raw, '>'))
+        return parse_link(cfg, links, raw, ln, err, len);
+
+    char *colon = strchr(raw, ':');
+    if (!colon)
+        return fail(err, len, ln, "tanınmayan satır: '%s'", raw);
+    *colon = '\0';
+    return parse_key_value(cfg, links, raw, colon + 1, ln, seen_t, err, len);
+}
+
+/* İkinci aşama: tampon adlarını çözer, eksik bağlantı/süre ve kullanım uyarılarını denetler */
+static int validate(config_t *cfg, const pending_link_t *links, int seen_t, char *err, size_t len)
 {
     if (cfg->n_buffers == 0)
         return fail(err, len, 0, "hiç tampon tanımlanmamış (örn. A[10])");
@@ -335,15 +362,15 @@ static int validate(config_t *cfg, int seen_t, char *err, size_t len)
         if (!t->has_interval)
             return fail(err, len, t->line_link,
                         "%s için zamanlama satırı yok (örn. %s:10)", t->id, t->id);
-        if (g_links[i].in_name[0]) {
-            t->input_buf = find_buffer(cfg, g_links[i].in_name);
+        if (links[i].in_name[0]) {
+            t->input_buf = find_buffer(cfg, links[i].in_name);
             if (t->input_buf < 0)
-                return fail(err, len, t->line_link, "%s tamponu tanımlanmamış", g_links[i].in_name);
+                return fail(err, len, t->line_link, "%s tamponu tanımlanmamış", links[i].in_name);
         }
-        if (g_links[i].out_name[0]) {
-            t->output_buf = find_buffer(cfg, g_links[i].out_name);
+        if (links[i].out_name[0]) {
+            t->output_buf = find_buffer(cfg, links[i].out_name);
             if (t->output_buf < 0)
-                return fail(err, len, t->line_link, "%s tamponu tanımlanmamış", g_links[i].out_name);
+                return fail(err, len, t->line_link, "%s tamponu tanımlanmamış", links[i].out_name);
         }
         if (t->kind == KIND_PRODUCER && t->interval_ms == 0)
             warn(cfg, t->line_interval,
@@ -356,7 +383,7 @@ static int validate(config_t *cfg, int seen_t, char *err, size_t len)
         warn(cfg, 0, "hiç tüketici yok; tamponlar dolunca üreticiler kalıcı olarak bekler");
 
     /* besleyeni ya da tüketeni olmayan tampon kilitlenme değil ama thread'ler
-     * sonsuza kadar bekler, en azından uyaralım */
+     * sonsuza kadar bekler, kullanıcıyı uyaralım */
     for (int b = 0; b < cfg->n_buffers; b++) {
         int suppliers = 0, takers = 0;
         for (int i = 0; i < cfg->n_threads; i++) {
@@ -378,6 +405,7 @@ static int validate(config_t *cfg, int seen_t, char *err, size_t len)
     return 0;
 }
 
+/* Yapılandırma dosyasını baştan sona okuyup cfg yapısını doldurur */
 int config_load(const char *path, config_t *cfg, char *err, size_t errlen)
 {
     memset(cfg, 0, sizeof *cfg);
@@ -389,14 +417,16 @@ int config_load(const char *path, config_t *cfg, char *err, size_t errlen)
     if (!f)
         return fail(err, errlen, 0, "'%s' dosyası açılamadı: %s", path, strerror(errno));
 
+    pending_link_t links[MAX_THREADS];
+    memset(links, 0, sizeof links);
+
     char line[512];
     int ln = 0, seen_t = 0, rc = 0;
     while (fgets(line, sizeof line, f)) {
         ln++;
         size_t l = strlen(line);
         if (l == sizeof line - 1 && line[l - 1] != '\n') {
-            /* tampon tam doldu; satır gerçekten devam ediyor mu, yoksa dosya
-             * ya da satır tam burada mı bitiyor? */
+            /* okuma tamponu doldu; satır gerçekten devam ediyor mu kontrol et */
             int next = fgetc(f);
             if (next != EOF && next != '\n') {
                 rc = fail(err, errlen, ln, "satır çok uzun (en fazla %d karakter)",
@@ -404,12 +434,12 @@ int config_load(const char *path, config_t *cfg, char *err, size_t errlen)
                 break;
             }
         }
-        /* Notepad BOM ekliyor */
+        /* Windows editörlerinin başa eklediği UTF-8 BOM varsa atla */
         char *s = line;
         if (ln == 1 && (unsigned char)s[0] == 0xEF && (unsigned char)s[1] == 0xBB &&
             (unsigned char)s[2] == 0xBF)
             s += 3;
-        if (parse_line(cfg, s, ln, &seen_t, err, errlen) != 0) {
+        if (parse_line(cfg, links, s, ln, &seen_t, err, errlen) != 0) {
             rc = -1;
             break;
         }
@@ -417,9 +447,10 @@ int config_load(const char *path, config_t *cfg, char *err, size_t errlen)
     fclose(f);
     if (rc != 0)
         return -1;
-    return validate(cfg, seen_t, err, errlen);
+    return validate(cfg, links, seen_t, err, errlen);
 }
 
+/* Yüklenen yapılandırmayı çalışma başında özet tablo olarak ekrana basar */
 void config_print(const config_t *cfg)
 {
     printf("---------------- YAPILANDIRMA ----------------\n");
