@@ -1,0 +1,19 @@
+geçti    : nested modda C1-C2 kilit döngüsü tespit edildi
+geçti    : kurtarma kapalıyken bloke thread'ler süre sonunda sonlandı
+geçti    : kurtarmasız kilitlenmeden sonra tampon ve semafor sayaçları tutarlı
+geçti    : kurtarmada kurban geri alındı (5 kez), kaynaklar doğru iade edildi
+geçti    : ordered modda kilitlenme yok, aktarım sürdü
+geçti    : yoğun yükte tampon kapasitesi aşılmadı, sayaçlar tutarlı
+geçti    : iki eşzamanlı döngü ayrı ayrı tespit edildi, kilitli süre tek sayıldı
+geçti    : iki döngünün her birinde kurban geri alındı (8/8), kaynak kaybı yok
+geçti    : çözülen döngü yeniden oluştuğunda tekrar tespit edildi
+geçti    : dedektör program sonunda kilitlenmeyi kapatıp düzgün durdu
+geçti    : üç tampon birlikte kullanıldı, öğeler hattın sonuna ulaştı, sayaçlar tutarlı
+geçti    : karşılıklı bekleyen dört aktarıcı tek tampon kilitlenmesi olarak sayıldı
+geçti    : ordered modda tampon kilitlenmesi ayrılan öğe atılarak çözüldü (9 öğe)
+geçti    : safe modda tampon kilitlenmesi eldeki öğe atılarak çözüldü (9 öğe)
+geçti    : yoğun semafor trafiğinde yanlış kilitlenme alarmı yok
+geçti    : on bir koşunun hiçbirinde tampon kapasitesi aşılmadı
+geçti    : dosya sonundaki 511 karakterlik satır kabul, 600 karakterlik satır ret
+-----------------------------------------
+Çalışma zamanı testleri: 17 geçti, 0 başarısız

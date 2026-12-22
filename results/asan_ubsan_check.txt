@@ -1,0 +1,24 @@
+== AddressSanitizer + LeakSanitizer + UndefinedBehaviorSanitizer (gcc 14.4.0; aynı 19 koşu) ==
+experiment1: çıkış=0 uyarı=0 BAŞARILI kilitlenme=0
+experiment2: çıkış=0 uyarı=0 BAŞARILI kilitlenme=0
+experiment3: çıkış=0 uyarı=0 BAŞARILI kilitlenme=24
+experiment4: çıkış=0 uyarı=0 BAŞARILI kilitlenme=0
+experiment5: çıkış=0 uyarı=0 BAŞARILI kilitlenme=0
+experiment3_norecovery: çıkış=0 uyarı=0 BAŞARILI kilitlenme=1
+experiment3_ordered: çıkış=0 uyarı=0 BAŞARILI kilitlenme=0
+default: çıkış=0 uyarı=0 BAŞARILI kilitlenme=0
+rt_buffer_component: çıkış=0 uyarı=0 BAŞARILI kilitlenme=1
+rt_buffer_recovery: çıkış=0 uyarı=0 BAŞARILI kilitlenme=9
+rt_buffer_recovery_safe: çıkış=0 uyarı=0 BAŞARILI kilitlenme=9
+rt_high_load: çıkış=0 uyarı=0 BAŞARILI kilitlenme=0
+rt_multi_buffer: çıkış=0 uyarı=0 BAŞARILI kilitlenme=0
+rt_nested_norecovery: çıkış=0 uyarı=0 BAŞARILI kilitlenme=1
+rt_nested_recovery: çıkış=0 uyarı=0 BAŞARILI kilitlenme=4
+rt_no_false_alarm: çıkış=0 uyarı=0 BAŞARILI kilitlenme=0
+rt_ordered: çıkış=0 uyarı=0 BAŞARILI kilitlenme=0
+rt_two_cycles: çıkış=0 uyarı=0 BAŞARILI kilitlenme=2
+rt_two_cycles_recovery: çıkış=0 uyarı=0 BAŞARILI kilitlenme=9
+
+== Aynı ikiliyle ayrıştırıcı testleri (hatalı config'lerin hata yolları dahil) ==
+çıkış=0 Toplam: 25 geçti, 0 başarısız
+sanitizer bulgusu: 0
