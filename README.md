@@ -189,8 +189,9 @@ gösteren log başlangıcı (ilk 400 satır) `<ad>_olaylar.txt`, ölçüm raporu
 thread bazlı verileri `<ad>_threads.csv` dosyasında. Tüm deneylerin özeti `summary.csv`'de.
 Ayrıntılı loglar `logs/<ad>.log.gz` içinde (`zcat logs/experiment3.log.gz | less`).
 `results/` altında ayrıca örnek config'in terminal çıktısı (`default_terminal.txt`),
-ayrıştırıcı testleri (`parser_tests.txt`), ThreadSanitizer çıktısı (`tsan_check.txt`) ve
-ölçüm ortamı (`environment.txt`) var.
+ayrıştırıcı ve çalışma zamanı test çıktıları (`parser_tests.txt`, `runtime_tests.txt`),
+sanitizer çıktıları (`tsan_check.txt`, `asan_ubsan_check.txt`) ve ölçüm ortamı
+(`environment.txt`) var.
 
 Ölçtüğümüz metrikler: verim (öğe/s), ortalama bekleme süreleri (boş yer, öğe, mutex ve
 öğenin tamponda kalma süresi), CPU kullanımı (`CLOCK_PROCESS_CPUTIME_ID`), thread'lerin
@@ -267,5 +268,5 @@ grup_1A_04/
 ├── tests/           ayrıştırıcı ve çalışma zamanı testleri
 ├── results/         deney çıktıları
 ├── logs/            ayrıntılı loglar (gzip)
-└── docs/rapor.pdf  teknik rapor
+└── docs/REPORT.pdf  teknik rapor
 ```
