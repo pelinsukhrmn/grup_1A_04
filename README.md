@@ -8,7 +8,7 @@ Sakarya Üniversitesi Bilgisayar Mühendisliği, 2026–2027 Güz İşletim Sist
 |---|---|
 | Pelinsu Kahraman | B241210104 |
 | Ahmet Faruk İkiz | B241210040 |
-| Nursima Oner | B241210052 |
+| Nursima Öner | B241210052 |
 
 Program, config dosyasında tanımlanan üretici (P) ve tüketici (C) iş parçacıklarını POSIX
 Threads ile çalıştırıyor. Thread'ler sınırlı tamponlar (A, B, ...) üzerinden veri alıp
@@ -267,5 +267,5 @@ grup_1A_04/
 ├── tests/           ayrıştırıcı ve çalışma zamanı testleri
 ├── results/         deney çıktıları
 ├── logs/            ayrıntılı loglar (gzip)
-└── docs/REPORT.pdf  teknik rapor
+└── docs/rapor.pdf  teknik rapor
 ```
